@@ -22,4 +22,5 @@ vectorbt==0.28.1
 # otherwise DO NOT list vectorbtpro here.
 
 plotly>=5.22.0
-
+transformers>=4.43
+torch>=2.1
