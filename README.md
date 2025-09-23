@@ -1,5 +1,6 @@
 
-# FNSPID Starter Kit — News Sentiment → Stock Prediction (Daily)
+# News-Powered-Stock-Market-Analysis
+### FNSPID Starter Kit — News Sentiment → Stock Prediction (Daily)
 
 This repo helps you get up and running quickly with the **FNSPID Financial News & Stock Price Integration Dataset**.
 
@@ -86,4 +87,4 @@ Open `notebooks/01_quickstart.ipynb` for an end-to-end walkthrough.
 - Benchmark VADER vs **FinBERT**; keep both.
 - Include controls: lag returns/vol, market/sector returns.
 - Track experiments with `mlflow` (optional).
-# News-Powered-Stock-Market-Analysis
+
