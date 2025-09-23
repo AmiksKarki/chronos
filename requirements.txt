@@ -1,0 +1,25 @@
+
+pandas>=2.1.0
+numpy>=1.26.0
+pyarrow>=14.0.0
+scikit-learn>=1.3.0
+xgboost>=2.0.0
+transformers>=4.43.0
+torch>=2.1.0
+nltk>=3.8.1
+spacy>=3.7.2
+tqdm>=4.66.0
+yfinance>=0.2.40
+datasets>=2.20.0
+python-dateutil>=2.8.2
+pytz>=2024.1
+# optional experiment tracking (keep or remove if you don't need it)
+mlflow==3.4.0  # works on Python >= 3.10
+
+# backtesting (open-source; free)
+vectorbt==0.28.1
+# NOTE: vectorbt PRO is commercial and not on PyPI; install from vendor docs if you own it,
+# otherwise DO NOT list vectorbtpro here.
+
+plotly>=5.22.0
+
