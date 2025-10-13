@@ -1,26 +1,29 @@
-
-#!/usr/bin/env python
-# Downloads FNSPID from Hugging Face using `datasets`.
-# You may need to log in: `huggingface-cli login` (and accept dataset terms).
-from datasets import load_dataset
+# Downloads FNSPID from Hugging Face and updates config.yaml to point to it
+from huggingface_hub import snapshot_download
 from pathlib import Path
 import yaml
 
-cfg = yaml.safe_load(open("config.yaml"))
-raw_dir = Path(cfg["data"]["raw_dir"])
-raw_dir.mkdir(parents=True, exist_ok=True)
+def main():
+    print("Downloading FNSPID dataset from Hugging Face...")
+    
+    # Download dataset to local cache
+    local_path = Path(snapshot_download(
+        repo_id="Zihan1004/FNSPID",
+        repo_type="dataset"
+    ))
+    
+    print(f"Dataset downloaded to: {local_path}")
+    
+    # Update raw_dir in config.yaml to point to the downloaded location
+    with open("config.yaml", 'r') as f:
+        cfg = yaml.safe_load(f)
+    
+    cfg["data"]["raw_dir"] = str(local_path)
+    with open("config.yaml", 'w') as f:
+        yaml.dump(cfg, f, default_flow_style=False, sort_keys=False)
+    
+    print(f"Updated config.yaml - raw_dir now points to: {local_path}")
+    print("Ready to run the next scripts in the pipeline!")
 
-print("Loading FNSPID from Hugging Face (this can be large)...")
-# Dataset card: Zihan1004/FNSPID  (non-commercial license)
-ds = load_dataset("Zihan1004/FNSPID")
-
-# Inspect splits/keys
-print(ds)
-
-# Save to disk as Arrow/Parquet for faster local usage
-for split_name, dset in ds.items():
-    out = raw_dir / f"{split_name}.parquet"
-    print(f"Writing {out}")
-    dset.to_parquet(str(out))
-
-print("Done. Verify license and usage restrictions before redistribution.")
+if __name__ == "__main__":
+    main()

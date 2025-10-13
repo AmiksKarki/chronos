@@ -1,5 +1,4 @@
-#!/usr/bin/env python
-# scripts/sentiment_finbert.py
+# Performs sentiment analysis on news articles using the FinBERT model
 import argparse, numpy as np, pandas as pd, yaml, torch
 from pathlib import Path
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
@@ -18,7 +17,7 @@ def main():
     proc = Path(cfg["data"]["processed_dir"])
     feat = Path(cfg["data"]["features_dir"]); feat.mkdir(parents=True, exist_ok=True)
 
-    news = pd.read_parquet(proc / "news_processed.parquet")
+    news = pd.read_csv(proc / "news_processed.csv")
     if news.empty: raise SystemExit("No news to score.")
     text = (news.get("title", pd.Series([""]*len(news))).fillna("") + " " +
             news.get("body",  pd.Series([""]*len(news))).fillna("").str.slice(0, 500)).str.strip().tolist()
@@ -85,9 +84,8 @@ def main():
         daily[f"{col}_r3"] = daily.groupby("ticker")[col].transform(lambda s: s.fillna(0).rolling(3, min_periods=1).mean())
         daily[f"{col}_r5"] = daily.groupby("ticker")[col].transform(lambda s: s.fillna(0).rolling(5, min_periods=1).mean())
 
-    outp = feat / "daily_sentiment_features.parquet"
-    daily.to_parquet(outp, index=False)
-    daily.to_csv(feat / "daily_sentiment_features.csv", index=False)
+    outp = feat / "daily_sentiment_features.csv"
+    daily.to_csv(outp, index=False)
     print("Wrote", outp, daily.shape)
 
 if __name__ == "__main__":
