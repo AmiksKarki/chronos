@@ -117,39 +117,31 @@ class XGBPredictor:
         # Calculate directional accuracy
         true_direction = np.sign(y_true_return)
         pred_direction = np.sign(y_pred_return)
-        directional_accuracy = (true_direction == pred_direction).mean()
+        directional_correct = (true_direction == pred_direction)
+        directional_accuracy = directional_correct.mean()
 
         
         # Model type description
         model_type = "Sentiment Included" if use_sentiment else "Sentiment Excluded"
-        sentiment_count = len([c for c in self.feature_cols if c in [
-            "mean_sent","std_sent","max_abs_sent","n_articles",
-            "pos_rate","neg_rate","mean_sent_r3","mean_sent_r5","n_articles_r3","n_articles_r5"
-        ]])
-        price_count = len(self.feature_cols) - sentiment_count
         
-        results = {
-            "model_type": f"{model_type} XGBoost",
-            "n_features": len(self.feature_cols),
-            "n_sentiment_features": sentiment_count,
-            "n_price_features": price_count,
-            "feature_list": self.feature_cols,
-            "n_train_samples": len(test_df),
-            "n_prediction_days": test_df['date'].nunique(),
-            "target": "Next day closing price (actual $)",
-            "mae": float(mae),
-            "mape_pct": float(mape),
-            "directional_accuracy": float(directional_accuracy),
-        }
-        
-        # Print results
-        print(f"Model: {results['model_type']}")
-        print(f"Features: {results['n_features']} total ({results['n_sentiment_features']} sentiment + {results['n_price_features']} price)")
-        print(f"Feature list: {results['feature_list']}")
-        print(f"Test samples: {results['n_train_samples']} | Unique prediction days: {results['n_prediction_days']}")
-        print(f"Target: {results['target']}")
-        print(f"Test Metrics - MAE: ${results['mae']:.2f} | MAPE: {results['mape_pct']:.4f}% | Directional Acc: {results['directional_accuracy']:.3f}")
+        print(f"Model: {model_type} RIDGE")
+        print(f"Feature list: {self.feature_cols}")
+        print(f"Test samples: {len(test_df)} | Unique prediction days: {test_df['date'].nunique()}")
+        print(f"Target: Next day closing price (actual $)")
+        print(f"Test Metrics - MAE: ${mae:.2f} | MAPE: {mape:.4f}% | Directional Acc: {directional_accuracy:.3f}")
 
+        tickers = test_df["ticker"].values
+        dates = test_df["date"].values
+        results = pd.DataFrame({
+            'ticker': tickers,
+            'date': dates,
+            'y_true': y_true_prices,
+            'y_pred': y_pred_prices,
+            'current_price': current_prices,
+            'true_direction': true_direction,
+            'pred_direction': pred_direction,
+            'directional_correct': directional_correct
+        })
         return results
     
     def save(self, filepath):

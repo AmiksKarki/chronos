@@ -90,7 +90,7 @@ def split_data(df, cfg):
 
 def main():
 
-    parser = argparse.ArgumentParser(description="Unified training script for stock prediction models")
+    parser = argparse.ArgumentParser(description="Training script for stock prediction models")
     
     # Model selection
     parser.add_argument("--model", choices=["lstm", "xgb", "ridge"], required=True,
@@ -299,23 +299,20 @@ def main():
     if args.save_predictions:
         print("\nSaving predictions...")
         try:
-            feat_dir = Path(cfg["data"]["features_dir"])
-            
-            # Save predictions
-            predictions_df = results["predictions"]
+            feat_dir = Path(cfg["data"]["results_dir"])
+            feat_dir.mkdir(parents=True, exist_ok=True)
             
             # Create filename based on model type and settings
-            sentiment_suffix = "_with_sentiment" if args.use_sentiment else "_no_sentiment"
             if args.model == "lstm":
-                filename = f"test_predictions_lstm_{sentiment_suffix}"
+                filename = f"test_predictions_lstm"
             elif args.model == "xgb":
-                filename = f"test_predictions_xgb{sentiment_suffix}"
+                filename = f"test_predictions_xgb"
             elif args.model == "ridge":
-                filename = f"test_predictions_ridge_{sentiment_suffix}"
+                filename = f"test_predictions_ridge"
             
             # Save CSV
             csv_path = feat_dir / f"{filename}.csv"
-            predictions_df.to_csv(csv_path, index=False)
+            results.to_csv(csv_path, index=False)
 
             print(f"Predictions saved to: {csv_path}")
 

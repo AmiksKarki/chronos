@@ -8,6 +8,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.preprocessing import StandardScaler
 import tensorflow as tf
 from tensorflow.keras import layers, models, optimizers, callbacks
+import joblib
 
 class LSTMPredictor:
     def __init__(self, seq_len=60, prediction_days=5,
@@ -47,16 +48,18 @@ class LSTMPredictor:
         return float(rho)
 
     def build_sequences_for_price_prediction(
-        self, df, feat_cols, price_col='close'
+        self, df, feat_cols, price_col='close', return_metadata=False
     ):
         X_list, y_list, last_prices = [], [], []
+        metadata_list = []  # Store ticker, date, current_price
 
         df = df.sort_values(['ticker','date']).reset_index(drop=True)
         grouped = df.groupby('ticker')
 
-        for _, g in grouped:
+        for ticker, g in grouped:
             feats = g[feat_cols].values.astype(np.float32)
             prices = g[price_col].values.astype(np.float64)
+            dates = g['date'].values
             n = len(g)
             if n < self.seq_len + self.prediction_days:
                 continue
@@ -74,10 +77,20 @@ class LSTMPredictor:
                 y_window = (future_prices / prices[last_idx] - 1.0).astype(np.float32)
                 y_list.append(y_window)
 
+                if return_metadata:
+                    # Store metadata for each prediction
+                    metadata_list.append({
+                        'ticker': ticker,
+                        'date': dates[future_idx_start],  # Date of the first predicted day
+                        'current_price': prices[last_idx]
+                    })
+
         X = np.stack(X_list) if X_list else np.zeros((0, self.seq_len, len(feat_cols)), dtype=np.float32)
         y = np.stack(y_list) if y_list else np.zeros((0, self.prediction_days), dtype=np.float32)
         last_prices = np.array(last_prices, dtype=np.float64) if last_prices else np.zeros((0,), dtype=np.float64)
 
+        if return_metadata:
+            return X, y, last_prices, metadata_list
         return X, y, last_prices
 
     def fit_scaler_on_sequences(self, X_train, scaler=None, scaler_type=StandardScaler):
@@ -180,6 +193,9 @@ class LSTMPredictor:
         if not self.is_fitted:
             raise ValueError("Model must be fitted before making predictions")
         
+        if self.feature_cols is None:
+            raise ValueError("feature_cols is not set. Please load a model or fit one first.")
+
         X_test, _, _ = self.build_sequences_for_price_prediction(
             test_df, self.feature_cols, price_col='close'
         )
@@ -195,12 +211,13 @@ class LSTMPredictor:
     def evaluate(self, test_df, use_sentiment=True):
         """
         Evaluate LSTM model performance.
+        Returns a dictionary with metrics and a predictions DataFrame.
         """
         if not self.is_fitted:
             raise ValueError("Model must be fitted before evaluation")
         
-        X_test, y_test, last_prices = self.build_sequences_for_price_prediction(
-            test_df, self.feature_cols, price_col='close'
+        X_test, y_test, last_prices, metadata = self.build_sequences_for_price_prediction(
+            test_df, self.feature_cols, price_col='close', return_metadata=True
         )
         
         if len(X_test) == 0:
@@ -230,10 +247,37 @@ class LSTMPredictor:
         true_returns = y_true
         pred_returns = preds
 
-
         FUTURE_DAYS = true_prices.shape[1]
         metrics = {}
 
+        # Build predictions DataFrame
+        predictions_list = []
+        for i in range(n_samples):
+            for day in range(FUTURE_DAYS):
+                y_true_price = true_prices[i, day]
+                y_pred_price = pred_prices[i, day]
+                current_price = last_prices[i]
+                
+                # Direction: -1 for down, 1 for up
+                true_direction = np.sign(true_returns[i, day])
+                pred_direction = np.sign(pred_returns[i, day])
+                directional_correct = (true_direction == pred_direction)
+                
+                predictions_list.append({
+                    'ticker': metadata[i]['ticker'],
+                    'date': metadata[i]['date'] if day == 0 else None,  # Store date only for first day
+                    'prediction_day': day + 1,
+                    'y_true': y_true_price,
+                    'y_pred': y_pred_price,
+                    'current_price': current_price,
+                    'true_direction': true_direction,
+                    'pred_direction': pred_direction,
+                    'directional_correct': directional_correct
+                })
+        
+        results = pd.DataFrame(predictions_list)
+
+        # Calculate metrics per day
         for i in range(FUTURE_DAYS):
             t = true_prices[:, i]
             p = pred_prices[:, i]
@@ -261,24 +305,68 @@ class LSTMPredictor:
 
             print(f"Day {i+1}: MAE={mae:.4f}, MAPE={mape:.4f}%, Directional Accuracy={directional_accuracy:.4f}%")
 
-        return {"metrics": metrics, "true_prices": true_prices, "pred_prices": pred_prices}
+        return results
 
 
     def save(self, filepath):
-        """Save the trained model"""
+        """Save the trained model, scaler, and config."""
         if not self.is_fitted:
             raise ValueError("Model must be fitted before saving")
         
         filepath = Path(filepath)
+        model_path = filepath.with_suffix('.keras')
         
         # Save Keras model
-        self.model.save(filepath.with_suffix('.keras'))
-        print(f"Model saved to {filepath.with_suffix('.keras')}")
+        self.model.save(model_path)
+        
+        # Save scaler and config
+        config_to_save = {
+            'seq_len': self.seq_len,
+            'prediction_days': self.prediction_days,
+            'feature_cols': self.feature_cols,
+            'scaler_X': self.scaler_X,
+            'lstm_units': self.lstm_units,
+            'dropout_rate': self.dropout_rate,
+            'dense_units': self.dense_units,
+            'learning_rate': self.learning_rate,
+            'batch_size': self.batch_size
+        }
+        
+        joblib_path = filepath.with_suffix('.joblib')
+        joblib.dump(config_to_save, joblib_path)
+        
+        print(f"Model saved to {model_path}")
+        print(f"Configuration and scaler saved to {joblib_path}")
 
 
     def load(self, filepath):
-        """Load a trained model"""
+        """Load a trained model, scaler, and config."""
         filepath = Path(filepath)
-        
+        model_path = filepath.with_suffix('.keras')
+        joblib_path = filepath.with_suffix('.joblib')
+
+        if not model_path.exists():
+            raise FileNotFoundError(f"Keras model file not found at {model_path}")
+        if not joblib_path.exists():
+            raise FileNotFoundError(f"Config/scaler file not found at {joblib_path}")
+
         # Load Keras model
-        self.model = tf.keras.models.load_model(filepath.with_suffix('.keras'))
+        self.model = tf.keras.models.load_model(model_path)
+        
+        # Load scaler and config
+        config_loaded = joblib.load(joblib_path)
+        
+        self.seq_len = config_loaded['seq_len']
+        self.prediction_days = config_loaded['prediction_days']
+        self.feature_cols = config_loaded['feature_cols']
+        self.scaler_X = config_loaded['scaler_X']
+        self.lstm_units = config_loaded.get('lstm_units', self.lstm_units) # Backwards compatible
+        self.dropout_rate = config_loaded.get('dropout_rate', self.dropout_rate)
+        self.dense_units = config_loaded.get('dense_units', self.dense_units)
+        self.learning_rate = config_loaded.get('learning_rate', self.learning_rate)
+        self.batch_size = config_loaded.get('batch_size', self.batch_size)
+        
+        self.is_fitted = True
+        
+        print(f"Model loaded from {model_path}")
+        print(f"Configuration and scaler loaded from {joblib_path}")

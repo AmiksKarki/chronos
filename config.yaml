@@ -6,6 +6,7 @@ data:
   features_dir: data/features
   processed_dir: data/processed
   raw_dir: C:\Users\User\.cache\huggingface\hub\datasets--Zihan1004--FNSPID\snapshots\bf9189c41527198897d1af3e17b1a0095279fc45
+  results_dir: data/results
 model:
   type: xgboost
   xgb_params:
