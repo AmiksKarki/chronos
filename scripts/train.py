@@ -101,8 +101,8 @@ def main():
                        help="Include sentiment features (default: True)")
     parser.add_argument("--no-sentiment", action="store_false", dest="use_sentiment",
                        help="Exclude sentiment features")
-    parser.add_argument("--save-model", type=str, default=None,
-                       help="Path to save the trained model (e.g., 'models/lstm_model' or 'models/my_lstm')")
+    parser.add_argument("--save-model", action="store_true", default=False,
+                       help="Flag to save the trained model to the default location (models/saved/{model}_model_saved)")
     parser.add_argument("--save-predictions", action="store_true", default=False,
                        help="Save predictions to CSV/Parquet files")
     
@@ -281,17 +281,12 @@ def main():
         print(f"Evaluation failed: {str(e)}")
         return 1
     
-    # Save model if requested
+    # Save model to default location if flag is set
     if args.save_model:
-        print(f"\nSaving model to {args.save_model}...")
+        print(f"\nSaving model to default location...")
         try:
-            # Create the directory if it doesn't exist
-            save_path = Path(args.save_model)
-            save_path.parent.mkdir(parents=True, exist_ok=True)
-            
-            model.save(args.save_model)
+            model.save()
             print("Model saved successfully!")
-        
         except Exception as e:
             print(f"Failed to save model: {str(e)}")
     

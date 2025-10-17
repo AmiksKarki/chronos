@@ -4,7 +4,7 @@ from pathlib import Path
 from scipy.stats import spearmanr, pearsonr
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_squared_error, mean_absolute_error, mean_absolute_percentage_error, r2_score
-import pickle
+import joblib
 
 class RidgePredictor:    
     def __init__(self, alpha=1.0, fit_intercept=True, solver='auto', max_iter=None, feature_cols=None):
@@ -135,28 +135,33 @@ class RidgePredictor:
         return results
     
     
-    def save(self, filepath):
-        """Save the trained model"""
+    def save(self):
+        """Save the trained model and config using joblib to models/saved/ridge_model_saved.joblib"""
         if not self.is_fitted:
             raise ValueError("Model must be fitted before saving")
-        
-        filepath = Path(filepath)
-        
-        with open(filepath.with_suffix('.pkl'), 'wb') as f:
-            pickle.dump({
-                'model': self.model,
-            }, f)
+        save_path = Path(__file__).parent / "saved" / "ridge_model_saved.joblib"
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump({
+            'model': self.model,
+            'feature_cols': self.feature_cols,
+            'alpha': self.alpha,
+            'fit_intercept': self.fit_intercept,
+            'solver': self.solver,
+            'max_iter': self.max_iter
+        }, save_path)
+        print(f"Model and config saved to {save_path}")
 
-        print(f"Model saved to {filepath.with_suffix('.pkl')}")
-
-    def load(self, filepath):
-        """Load a trained model"""
-
-        filepath = Path(filepath)
-        
-        with open(filepath.with_suffix('.pkl'), 'rb') as f:
-            data = pickle.load(f)
-        
+    def load(self):
+        """Load a trained model and config using joblib from models/saved/ridge_model_saved.joblib"""
+        load_path = Path(__file__).parent / "saved" / "ridge_model_saved.joblib"
+        if not load_path.exists():
+            raise FileNotFoundError(f"Model file not found at {load_path}")
+        data = joblib.load(load_path)
         self.model = data['model']
-
-        print(f"Model loaded from {filepath.with_suffix('.pkl')}")
+        self.feature_cols = data['feature_cols']
+        self.alpha = data.get('alpha', self.alpha)
+        self.fit_intercept = data.get('fit_intercept', self.fit_intercept)
+        self.solver = data.get('solver', self.solver)
+        self.max_iter = data.get('max_iter', self.max_iter)
+        self.is_fitted = True
+        print(f"Model and config loaded from {load_path}")

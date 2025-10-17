@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>LSTM Stock Prediction Demo</title>
+		<link rel="stylesheet" href="./styles.css" />
+		<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+	</head>
+	<body>
+		<div class="container">
+			<!-- Main Content -->
+			<div class="main-content">
+				<!-- Sidebar Controls -->
+				<aside class="sidebar">
+					<div class="controls-section">
+						<h2>🎮 Demo Controls</h2>
+
+						<div class="control-group">
+							<div class="select-row">
+								<div class="select-item">
+									<label for="tickerSelect">Company:</label>
+									<select id="tickerSelect" class="select-input"></select>
+								</div>
+								<div class="select-item">
+									<label for="modelSelect">Model:</label>
+									<select id="modelSelect" class="select-input">
+										<option value="lstm">LSTM</option>
+										<option value="xgb">XGBoost</option>
+										<option value="ridge">Ridge</option>
+									</select>
+								</div>
+							</div>
+							<div class="status" id="modelStatus">
+								<span class="status-indicator loading"></span>
+								<span class="status-text">Loading model...</span>
+							</div>
+						</div>
+
+						<div class="control-group">
+							<button id="upBtn" class="btn btn-up" disabled>📈 UP</button>
+							<button id="downBtn" class="btn btn-down" disabled>
+								📉 DOWN
+							</button>
+							<button id="nextBtn" class="btn btn-next" disabled>
+								➡️ Next Day
+							</button>
+						</div>
+
+						<div class="scores-section" id="scoresSection">
+							<h3>📊 Scores</h3>
+							<div class="score-cards">
+								<div class="score-card">
+									<div class="score-label">👤 Your Score</div>
+									<div class="score-value" id="userScore">0/0</div>
+									<div class="score-percent" id="userPercent">0%</div>
+									<div class="score-result" id="userResult"></div>
+								</div>
+								<div class="score-card">
+									<div class="score-label">🤖 AI Score</div>
+									<div class="score-value" id="aiScore">0/0</div>
+									<div class="score-percent" id="aiPercent">0%</div>
+									<div class="score-result" id="aiResult"></div>
+								</div>
+							</div>
+						</div>
+
+						<div class="control-group">
+							<button id="resetBtn" class="btn btn-reset">🔄 Reset Demo</button>
+						</div>
+					</div>
+				</aside>
+
+				<!-- Chart Area -->
+				<main class="chart-area">
+					<div class="chart-header">
+						<h2>📈 Interactive Prediction Chart</h2>
+						<div class="chart-info">
+							<span id="currentDay">Day: 70</span>
+							<span id="totalPredictions">Predictions: 0</span>
+						</div>
+					</div>
+					<div id="chart" class="chart-container"></div>
+					<div class="loading-overlay" id="loadingOverlay">
+						<div class="spinner"></div>
+						<p>Loading data...</p>
+					</div>
+				</main>
+			</div>
+		</div>
+		<script src="./app.js"></script>
+	</body>
+</html>

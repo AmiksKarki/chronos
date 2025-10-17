@@ -250,30 +250,29 @@ class LSTMPredictor:
         FUTURE_DAYS = true_prices.shape[1]
         metrics = {}
 
-        # Build predictions DataFrame
+        # Build predictions DataFrame: only store day 1 prediction in predictions_list
         predictions_list = []
         for i in range(n_samples):
             for day in range(FUTURE_DAYS):
                 y_true_price = true_prices[i, day]
                 y_pred_price = pred_prices[i, day]
                 current_price = last_prices[i]
-                
                 # Direction: -1 for down, 1 for up
                 true_direction = np.sign(true_returns[i, day])
                 pred_direction = np.sign(pred_returns[i, day])
                 directional_correct = (true_direction == pred_direction)
-                
-                predictions_list.append({
-                    'ticker': metadata[i]['ticker'],
-                    'date': metadata[i]['date'] if day == 0 else None,  # Store date only for first day
-                    'prediction_day': day + 1,
-                    'y_true': y_true_price,
-                    'y_pred': y_pred_price,
-                    'current_price': current_price,
-                    'true_direction': true_direction,
-                    'pred_direction': pred_direction,
-                    'directional_correct': directional_correct
-                })
+                # Only store day 1 prediction in predictions_list
+                if day == 0:
+                    predictions_list.append({
+                        'ticker': metadata[i]['ticker'],
+                        'date': metadata[i]['date'],
+                        'y_true': y_true_price,
+                        'y_pred': y_pred_price,
+                        'current_price': current_price,
+                        'true_direction': true_direction,
+                        'pred_direction': pred_direction,
+                        'directional_correct': directional_correct
+                    })
         
         results = pd.DataFrame(predictions_list)
 
@@ -308,17 +307,16 @@ class LSTMPredictor:
         return results
 
 
-    def save(self, filepath):
-        """Save the trained model, scaler, and config."""
+    def save(self):
+        """Save the trained model, scaler, and config to models/saved/lstm_model_saved"""
         if not self.is_fitted:
             raise ValueError("Model must be fitted before saving")
-        
-        filepath = Path(filepath)
-        model_path = filepath.with_suffix('.keras')
-        
+        save_dir = Path(__file__).parent / "saved"
+        save_dir.mkdir(parents=True, exist_ok=True)
+        model_path = save_dir / "lstm_model_saved.keras"
+        joblib_path = save_dir / "lstm_model_saved.joblib"
         # Save Keras model
         self.model.save(model_path)
-        
         # Save scaler and config
         config_to_save = {
             'seq_len': self.seq_len,
@@ -331,42 +329,33 @@ class LSTMPredictor:
             'learning_rate': self.learning_rate,
             'batch_size': self.batch_size
         }
-        
-        joblib_path = filepath.with_suffix('.joblib')
         joblib.dump(config_to_save, joblib_path)
-        
         print(f"Model saved to {model_path}")
         print(f"Configuration and scaler saved to {joblib_path}")
 
 
-    def load(self, filepath):
-        """Load a trained model, scaler, and config."""
-        filepath = Path(filepath)
-        model_path = filepath.with_suffix('.keras')
-        joblib_path = filepath.with_suffix('.joblib')
-
+    def load(self):
+        """Load a trained model, scaler, and config from models/saved/lstm_model_saved"""
+        save_dir = Path(__file__).parent / "saved"
+        model_path = save_dir / "lstm_model_saved.keras"
+        joblib_path = save_dir / "lstm_model_saved.joblib"
         if not model_path.exists():
             raise FileNotFoundError(f"Keras model file not found at {model_path}")
         if not joblib_path.exists():
             raise FileNotFoundError(f"Config/scaler file not found at {joblib_path}")
-
         # Load Keras model
         self.model = tf.keras.models.load_model(model_path)
-        
         # Load scaler and config
         config_loaded = joblib.load(joblib_path)
-        
         self.seq_len = config_loaded['seq_len']
         self.prediction_days = config_loaded['prediction_days']
         self.feature_cols = config_loaded['feature_cols']
         self.scaler_X = config_loaded['scaler_X']
-        self.lstm_units = config_loaded.get('lstm_units', self.lstm_units) # Backwards compatible
+        self.lstm_units = config_loaded.get('lstm_units', self.lstm_units)
         self.dropout_rate = config_loaded.get('dropout_rate', self.dropout_rate)
         self.dense_units = config_loaded.get('dense_units', self.dense_units)
         self.learning_rate = config_loaded.get('learning_rate', self.learning_rate)
         self.batch_size = config_loaded.get('batch_size', self.batch_size)
-        
         self.is_fitted = True
-        
         print(f"Model loaded from {model_path}")
         print(f"Configuration and scaler loaded from {joblib_path}")

@@ -4,7 +4,7 @@ from pathlib import Path
 from scipy.stats import spearmanr, pearsonr
 from sklearn.metrics import mean_squared_error, mean_absolute_error, mean_absolute_percentage_error
 from xgboost import XGBRegressor
-import pickle
+import joblib
 
 class XGBPredictor:
     
@@ -144,26 +144,41 @@ class XGBPredictor:
         })
         return results
     
-    def save(self, filepath):
-        """Save the trained model"""
+    def save(self):
+        """Save the trained model and config using joblib to models/saved/xgb_model_saved.joblib"""
         if not self.is_fitted:
             raise ValueError("Model must be fitted before saving")
-        
-        filepath = Path(filepath)
-        with open(filepath.with_suffix('.pkl'), 'wb') as f:
-            pickle.dump({
-                'model': self.model,
-            }, f)
+        save_path = Path(__file__).parent / "saved" / "xgb_model_saved.joblib"
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump({
+            'model': self.model,
+            'feature_cols': self.feature_cols,
+            'n_estimators': self.n_estimators,
+            'max_depth': self.max_depth,
+            'learning_rate': self.learning_rate,
+            'subsample': self.subsample,
+            'colsample_bytree': self.colsample_bytree,
+            'reg_lambda': self.reg_lambda,
+            'n_jobs': self.n_jobs,
+            'tree_method': self.tree_method
+        }, save_path)
+        print(f"Model and config saved to {save_path}")
 
-        print(f"Model saved to {filepath.with_suffix('.pkl')}")
-
-    def load(self, filepath):
-        """Load a trained model"""
-        filepath = Path(filepath)
-
-        with open(filepath.with_suffix('.pkl'), 'rb') as f:
-            data = pickle.load(f)
-        
+    def load(self):
+        """Load a trained model and config using joblib from models/saved/xgb_model_saved.joblib"""
+        load_path = Path(__file__).parent / "saved" / "xgb_model_saved.joblib"
+        if not load_path.exists():
+            raise FileNotFoundError(f"Model file not found at {load_path}")
+        data = joblib.load(load_path)
         self.model = data['model']
-
-        print(f"Model loaded from {filepath.with_suffix('.pkl')}")
+        self.feature_cols = data['feature_cols']
+        self.n_estimators = data.get('n_estimators', self.n_estimators)
+        self.max_depth = data.get('max_depth', self.max_depth)
+        self.learning_rate = data.get('learning_rate', self.learning_rate)
+        self.subsample = data.get('subsample', self.subsample)
+        self.colsample_bytree = data.get('colsample_bytree', self.colsample_bytree)
+        self.reg_lambda = data.get('reg_lambda', self.reg_lambda)
+        self.n_jobs = data.get('n_jobs', self.n_jobs)
+        self.tree_method = data.get('tree_method', self.tree_method)
+        self.is_fitted = True
+        print(f"Model and config loaded from {load_path}")
