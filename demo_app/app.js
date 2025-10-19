@@ -297,7 +297,6 @@ async function handleReset(isSwitchingTicker = false) {
 	// Reset UI
 	updateInfoDisplay();
 	updateScores();
-	hideScores();
 	enableButtons(false);
 
 	// Re-render chart
@@ -459,8 +458,6 @@ function updateInfoDisplay() {
 function updateScores() {
 	if (state.directionPredictions.length === 0) return;
 
-	showScores();
-
 	const latest =
 		state.directionPredictions[state.directionPredictions.length - 1];
 	const userCorrect = state.directionPredictions.filter(
@@ -499,10 +496,6 @@ function updateScores() {
 // Show/hide scores section
 function showScores() {
 	document.getElementById("scoresSection").style.display = "block";
-}
-
-function hideScores() {
-	document.getElementById("scoresSection").style.display = "none";
 }
 
 // Enable/disable control buttons
