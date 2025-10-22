@@ -13,6 +13,7 @@ const state = {
 	modelLoaded: false,
 	hasSentiment: false,
 	selectedTicker: null,
+	minDemoWindow: 1,
 };
 
 // Initialize the application
@@ -21,14 +22,14 @@ async function init() {
 	showLoading(true);
 
 	try {
+		// Load model
+		await loadModel();
+
 		// Load test data
 		await loadTestData();
 
 		// Populate ticker select
 		populateTickerSelect();
-
-		// Load model
-		await loadModel();
 
 		// Initialize demo state
 		initializeDemoState();
@@ -84,7 +85,7 @@ async function loadModel() {
 			if (config.success) {
 				state.minDemoWindow = config.minDemoWindow;
 			}
-		}
+		} else state.minDemoWindow = 1;
 
 		const response = await fetch(`/api/model/load`, {
 			method: "POST",
