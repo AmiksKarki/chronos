@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>News Portal - Stock Market AI</title>
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<!-- Navigation Bar -->
+		<nav class="navbar">
+			<div class="nav-container">
+				<div class="nav-brand">
+					<h1>📈 Stock Market AI</h1>
+				</div>
+				<ul class="nav-menu">
+					<li class="nav-item">
+						<a href="index.html" class="nav-link">
+							📊 Stock Charts & Prediction
+						</a>
+					</li>
+					<li class="nav-item">
+						<a href="news-portal.html" class="nav-link active">
+							📰 News Portal
+						</a>
+					</li>
+					<li class="nav-item">
+						<a href="model-metrics.html" class="nav-link">
+							📈 Model Evaluation Metrics
+						</a>
+					</li>
+				</ul>
+				<div class="nav-toggle">
+					<span></span>
+					<span></span>
+					<span></span>
+				</div>
+			</div>
+		</nav>
+
+		<div class="container news-container">
+			<div class="page-header">
+				<h1>📰 Financial News Portal</h1>
+				<p>Real-time financial news and sentiment analysis</p>
+			</div>
+
+			<div class="news-layout">
+				<!-- News Filters -->
+				<aside class="news-sidebar">
+					<div class="filter-section">
+						<h3>🔍 Filters</h3>
+						
+						<div class="filter-group">
+							<label for="stockFilter">Stock Symbol:</label>
+							<select id="stockFilter" class="filter-select">
+								<option value="">All Stocks</option>
+								<option value="AAPL">AAPL</option>
+								<option value="GOOGL">GOOGL</option>
+								<option value="MSFT">MSFT</option>
+								<option value="TSLA">TSLA</option>
+								<option value="AMZN">AMZN</option>
+							</select>
+						</div>
+
+						<div class="filter-group">
+							<label for="sentimentFilter">Sentiment:</label>
+							<select id="sentimentFilter" class="filter-select">
+								<option value="">All Sentiment</option>
+								<option value="positive">📈 Positive</option>
+								<option value="neutral">➖ Neutral</option>
+								<option value="negative">📉 Negative</option>
+							</select>
+						</div>
+
+						<div class="filter-group">
+							<label for="dateFilter">Date Range:</label>
+							<select id="dateFilter" class="filter-select">
+								<option value="today">Today</option>
+								<option value="week">Past Week</option>
+								<option value="month">Past Month</option>
+								<option value="all">All Time</option>
+							</select>
+						</div>
+
+						<button id="searchBtn" class="btn btn-primary">🔍 Search News</button>
+					</div>
+
+					<div class="sentiment-summary">
+						<h3>📊 Sentiment Overview</h3>
+						<div class="sentiment-stats">
+							<div class="stat-item positive">
+								<span class="stat-icon">📈</span>
+								<span class="stat-label">Positive</span>
+								<span class="stat-value">45%</span>
+							</div>
+							<div class="stat-item neutral">
+								<span class="stat-icon">➖</span>
+								<span class="stat-label">Neutral</span>
+								<span class="stat-value">30%</span>
+							</div>
+							<div class="stat-item negative">
+								<span class="stat-icon">📉</span>
+								<span class="stat-label">Negative</span>
+								<span class="stat-value">25%</span>
+							</div>
+						</div>
+					</div>
+				</aside>
+
+				<!-- News Feed -->
+				<main class="news-main">
+					<div class="news-header">
+						<h2>Latest Financial News</h2>
+						<div class="news-controls">
+							<button id="refreshBtn" class="btn btn-secondary">🔄 Refresh</button>
+							<span class="news-count">Showing 12 articles</span>
+						</div>
+					</div>
+
+					<div class="news-grid" id="newsGrid">
+						<!-- Sample News Articles -->
+						<article class="news-card">
+							<div class="news-meta">
+								<span class="news-date">2025-10-22</span>
+								<span class="news-sentiment positive">📈 Positive</span>
+								<span class="news-stock">AAPL</span>
+							</div>
+							<h3 class="news-title">Apple Reports Strong Q4 Earnings, Beats Expectations</h3>
+							<p class="news-excerpt">Apple Inc. exceeded Wall Street expectations with strong quarterly earnings, driven by robust iPhone sales and services revenue growth...</p>
+							<div class="news-footer">
+								<span class="news-source">Reuters</span>
+								<span class="sentiment-score">Sentiment: +0.85</span>
+							</div>
+						</article>
+
+						<article class="news-card">
+							<div class="news-meta">
+								<span class="news-date">2025-10-22</span>
+								<span class="news-sentiment negative">📉 Negative</span>
+								<span class="news-stock">TSLA</span>
+							</div>
+							<h3 class="news-title">Tesla Faces Production Challenges in New Gigafactory</h3>
+							<p class="news-excerpt">Tesla's new manufacturing facility encounters unexpected delays, potentially impacting delivery targets for the upcoming quarter...</p>
+							<div class="news-footer">
+								<span class="news-source">Bloomberg</span>
+								<span class="sentiment-score">Sentiment: -0.62</span>
+							</div>
+						</article>
+
+						<article class="news-card">
+							<div class="news-meta">
+								<span class="news-date">2025-10-21</span>
+								<span class="news-sentiment positive">📈 Positive</span>
+								<span class="news-stock">GOOGL</span>
+							</div>
+							<h3 class="news-title">Google Cloud Secures Major Enterprise Contracts</h3>
+							<p class="news-excerpt">Alphabet's cloud division announces significant partnerships with Fortune 500 companies, boosting revenue projections...</p>
+							<div class="news-footer">
+								<span class="news-source">TechCrunch</span>
+								<span class="sentiment-score">Sentiment: +0.73</span>
+							</div>
+						</article>
+
+						<article class="news-card">
+							<div class="news-meta">
+								<span class="news-date">2025-10-21</span>
+								<span class="news-sentiment neutral">➖ Neutral</span>
+								<span class="news-stock">MSFT</span>
+							</div>
+							<h3 class="news-title">Microsoft Announces Azure Updates at Developer Conference</h3>
+							<p class="news-excerpt">The tech giant reveals new features and improvements to its cloud platform during the annual developer summit...</p>
+							<div class="news-footer">
+								<span class="news-source">Microsoft News</span>
+								<span class="sentiment-score">Sentiment: +0.12</span>
+							</div>
+						</article>
+
+						<article class="news-card">
+							<div class="news-meta">
+								<span class="news-date">2025-10-20</span>
+								<span class="news-sentiment positive">📈 Positive</span>
+								<span class="news-stock">AMZN</span>
+							</div>
+							<h3 class="news-title">Amazon Prime Day Sets New Sales Records</h3>
+							<p class="news-excerpt">The e-commerce giant reports unprecedented sales figures during its annual Prime Day event, exceeding all previous records...</p>
+							<div class="news-footer">
+								<span class="news-source">Amazon Press</span>
+								<span class="sentiment-score">Sentiment: +0.91</span>
+							</div>
+						</article>
+
+						<article class="news-card">
+							<div class="news-meta">
+								<span class="news-date">2025-10-20</span>
+								<span class="news-sentiment negative">📉 Negative</span>
+								<span class="news-stock">AAPL</span>
+							</div>
+							<h3 class="news-title">Supply Chain Concerns Impact Apple's Guidance</h3>
+							<p class="news-excerpt">Apple executives express caution about component availability affecting production schedules in the coming months...</p>
+							<div class="news-footer">
+								<span class="news-source">Wall Street Journal</span>
+								<span class="sentiment-score">Sentiment: -0.45</span>
+							</div>
+						</article>
+					</div>
+
+					<div class="pagination">
+						<button class="btn btn-secondary" disabled>← Previous</button>
+						<span class="page-info">Page 1 of 5</span>
+						<button class="btn btn-secondary">Next →</button>
+					</div>
+				</main>
+			</div>
+		</div>
+
+		<script>
+			// Mobile navigation toggle
+			document.addEventListener('DOMContentLoaded', function() {
+				const navToggle = document.querySelector('.nav-toggle');
+				const navMenu = document.querySelector('.nav-menu');
+
+				navToggle.addEventListener('click', function() {
+					navMenu.classList.toggle('active');
+					navToggle.classList.toggle('active');
+				});
+
+				// Sample filter functionality
+				document.getElementById('searchBtn').addEventListener('click', function() {
+					alert('News filtering functionality would be implemented here!');
+				});
+
+				document.getElementById('refreshBtn').addEventListener('click', function() {
+					alert('News refresh functionality would be implemented here!');
+				});
+			});
+		</script>
+	</body>
+</html>
