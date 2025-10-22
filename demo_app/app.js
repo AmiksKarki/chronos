@@ -3,7 +3,7 @@ const state = {
 	allData: null,
 	testData: null,
 	demoData: [],
-	currentDay: 100,
+	currentDay: null,
 	predictions: [],
 	actualPrices: [],
 	predictedPrices: [],
@@ -77,6 +77,15 @@ async function loadModel() {
 		const modelSelect = document.getElementById("modelSelect");
 		const modelType = modelSelect.value;
 
+		// Load model config for LSTM
+		if (modelType === "lstm") {
+			const configResp = await fetch("/api/model/config");
+			const config = await configResp.json();
+			if (config.success) {
+				state.minDemoWindow = config.minDemoWindow;
+			}
+		}
+
 		const response = await fetch(`/api/model/load`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -128,13 +137,11 @@ function filterDataForTicker() {
 	);
 }
 
-// Initialize demo state with initial 70 days
 function initializeDemoState() {
 	filterDataForTicker();
-	const initialDays = Math.min(100, state.testData.length - 10);
+	const initialDays = Math.min(state.minDemoWindow, state.testData.length - 10);
 	state.demoData = state.testData.slice(0, initialDays);
 	state.currentDay = initialDays;
-
 	updateInfoDisplay();
 }
 
@@ -142,7 +149,10 @@ function initializeDemoState() {
 async function checkAndMakePrediction() {
 	if (!state.modelLoaded) return;
 
-	const expectedPredictions = Math.max(0, state.demoData.length - 100);
+	const expectedPredictions = Math.max(
+		0,
+		state.demoData.length - state.minDemoWindow
+	);
 	const shouldPredict =
 		state.demoData.length < state.testData.length &&
 		state.predictions.length <= expectedPredictions;

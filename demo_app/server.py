@@ -9,6 +9,7 @@ import numpy as np
 from pathlib import Path
 import sys
 import argparse
+import joblib
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
@@ -126,6 +127,19 @@ def get_test_data():
             'error': str(e)
         }), 500
 
+@app.route('/api/model/config', methods=['GET'])
+def get_lstm_config():
+    try:
+        joblib_path = Path(__file__).parent.parent / 'models' / 'saved' / 'lstm_model_saved.joblib'
+        if not joblib_path.exists():
+            return jsonify({'success': False, 'error': 'Config file not found!'}), 404
+        config = joblib.load(joblib_path)
+        seq_len = config.get('seq_len')
+        prediction_days = config.get('prediction_days')
+        return jsonify({'success': True, 'minDemoWindow': seq_len + prediction_days})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+    
 
 @app.route('/api/model/load', methods=['POST'])
 def load_model_endpoint():
