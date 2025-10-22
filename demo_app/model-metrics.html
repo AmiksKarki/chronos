@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Model Metrics - Stock Market AI</title>
+		<link rel="stylesheet" href="./styles.css" />
+		<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+		<script src="./metrics-data.js"></script>
+	</head>
+	<body>
+		<!-- Navigation Bar -->
+		<nav class="navbar">
+			<div class="nav-container">
+				<div class="nav-brand">
+					<h1>📈 Stock Market AI</h1>
+				</div>
+				<ul class="nav-menu">
+					<li class="nav-item">
+						<a href="index.html" class="nav-link">
+							📊 Stock Charts & Prediction
+						</a>
+					</li>
+					<li class="nav-item">
+						<a href="news-portal.html" class="nav-link">
+							📰 News Portal
+						</a>
+					</li>
+					<li class="nav-item">
+						<a href="model-metrics.html" class="nav-link active">
+							📈 Model Evaluation Metrics
+						</a>
+					</li>
+				</ul>
+				<div class="nav-toggle">
+					<span></span>
+					<span></span>
+					<span></span>
+				</div>
+			</div>
+		</nav>
+
+		<div class="container metrics-container">
+			<div class="page-header">
+				<h1>📈 Model Evaluation Metrics</h1>
+				<p>Comprehensive performance analysis of our prediction models</p>
+			</div>
+
+			<div class="metrics-layout">
+				<!-- Model Selection Sidebar -->
+				<aside class="metrics-sidebar">
+					<div class="model-selector">
+						<h3>🤖 Model Selection</h3>
+						
+						<div class="model-cards">
+							<!-- Model cards will be dynamically rendered -->
+						</div>
+					</div>
+
+					<div class="quick-stats">
+						<h3>⚡ Quick Stats</h3>
+						<div class="stat-grid">
+							<!-- Quick stats will be dynamically rendered -->
+						</div>
+					</div>
+				</aside>
+
+				<!-- Main Metrics Content -->
+				<main class="metrics-main">
+					<!-- Performance Overview -->
+					<section class="metrics-section">
+						<h2>📊 Performance Overview</h2>
+						<div class="metrics-grid">
+							<div class="metric-card">
+								<div class="metric-header">
+									<h3>Mean Squared Error</h3>
+									<span class="metric-trend positive">↓ 12%</span>
+								</div>
+								<div class="metric-value">0.142</div>
+								<div class="metric-description">Lower values indicate better prediction accuracy</div>
+							</div>
+
+							<div class="metric-card">
+								<div class="metric-header">
+									<h3>R² Score</h3>
+									<span class="metric-trend positive">↑ 8%</span>
+								</div>
+								<div class="metric-value">0.891</div>
+								<div class="metric-description">Coefficient of determination (closer to 1 is better)</div>
+							</div>
+
+							<div class="metric-card">
+								<div class="metric-header">
+									<h3>Mean Absolute Error</h3>
+									<span class="metric-trend positive">↓ 5%</span>
+								</div>
+								<div class="metric-value">0.087</div>
+								<div class="metric-description">Average absolute difference between predictions and actual values</div>
+							</div>
+
+							<div class="metric-card">
+								<div class="metric-header">
+									<h3>Direction Accuracy</h3>
+									<span class="metric-trend positive">↑ 3%</span>
+								</div>
+								<div class="metric-value">73.2%</div>
+								<div class="metric-description">Percentage of correct directional predictions (up/down)</div>
+							</div>
+						</div>
+					</section>
+
+					<!-- Model Comparison -->
+					<section class="metrics-section">
+						<h2>🏆 Model Comparison</h2>
+						<div class="comparison-table-container">
+							<table class="comparison-table">
+								<thead>
+									<tr>
+										<th>Model</th>
+										<th>MSE</th>
+										<th>MAE</th>
+										<th>R² Score</th>
+										<th>Direction Accuracy</th>
+										<th>Training Time</th>
+										<th>Status</th>
+									</tr>
+								</thead>
+								<tbody>
+									<!-- Table rows will be dynamically rendered -->
+								</tbody>
+							</table>
+						</div>
+					</section>
+
+				</main>
+			</div>
+		</div>
+
+		<script src="./metrics-renderer.js"></script>
+	</body>
+</html>
