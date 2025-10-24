@@ -87,7 +87,7 @@ class MetricsRenderer {
 
     updateMetricsForModel(modelType) {
         const model = getModelMetrics(modelType);
-        
+
         // Update performance metrics cards
         this.updateMetricCards(model);
         this.renderQuickStats();
@@ -168,7 +168,7 @@ class MetricsRenderer {
 
     initializeCharts() {
         const chartData = getChartData();
-        
+
         // Training vs Validation Loss Chart
         const lossData = [
             {

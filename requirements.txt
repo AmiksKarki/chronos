@@ -24,8 +24,3 @@ vectorbt==0.28.1
 plotly>=5.22.0
 transformers>=4.43
 torch>=2.1
-
-# Web app backend
-flask>=2.3.0
-flask-cors>=4.0.0
-pyngrok>=7.0.0

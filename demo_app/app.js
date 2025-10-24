@@ -22,11 +22,11 @@ async function init() {
 	showLoading(true);
 
 	try {
-		// Load model
-		await loadModel();
-
 		// Load test data
 		await loadTestData();
+
+		// Load model
+		await loadModel();
 
 		// Populate ticker select
 		populateTickerSelect();
@@ -55,9 +55,13 @@ async function init() {
 async function loadTestData() {
 	try {
 		const response = await fetch(`/api/data/test`);
-		if (!response.ok) throw new Error("Failed to load test data");
-
 		const data = await response.json();
+		if (!response.ok) {
+			throw new Error(
+				data.error + (data.traceback ? `\n${data.traceback}` : "")
+			);
+		}
+
 		state.allData = data.data;
 		state.hasSentiment = data.has_sentiment;
 
@@ -574,14 +578,14 @@ function setupEventListeners() {
 document.addEventListener("DOMContentLoaded", init);
 
 // Mobile navigation functionality
-document.addEventListener('DOMContentLoaded', function() {
-	const navToggle = document.querySelector('.nav-toggle');
-	const navMenu = document.querySelector('.nav-menu');
+document.addEventListener("DOMContentLoaded", function () {
+	const navToggle = document.querySelector(".nav-toggle");
+	const navMenu = document.querySelector(".nav-menu");
 
 	if (navToggle && navMenu) {
-		navToggle.addEventListener('click', function() {
-			navMenu.classList.toggle('active');
-			navToggle.classList.toggle('active');
+		navToggle.addEventListener("click", function () {
+			navMenu.classList.toggle("active");
+			navToggle.classList.toggle("active");
 		});
 	}
 });

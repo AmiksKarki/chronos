@@ -3,7 +3,7 @@ Flask backend for LSTM Stock Prediction Demo
 Provides REST API for the vanilla JS frontend
 """
 from flask import Flask, jsonify, request, send_from_directory
-# from pyngrok import ngrok
+from pyngrok import ngrok
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -227,18 +227,18 @@ def predict():
 def main():
     parser = argparse.ArgumentParser(description="Run a Flask server in Google Colab with an ngrok tunnel.")
     
-    # parser.add_argument("--ngrok-token", required=True, 
-    #                    help="The ngrok authentication token from your ngrok dashboard.")
+    parser.add_argument("--ngrok-token", required=True, 
+                       help="The ngrok authentication token from your ngrok dashboard.")
     
     args = parser.parse_args()
-    # ngrok.set_auth_token(args.ngrok_token)
+    ngrok.set_auth_token(args.ngrok_token)
 
 if __name__ == '__main__':
     main()
     port = 5000
     try:
-        # public_url = ngrok.connect(port).public_url
-        # print(f"Tunnel available at: {public_url}")
+        public_url = ngrok.connect(port).public_url
+        print(f"Tunnel available at: {public_url}")
         app.run(port=port)
     except Exception as e:
         print(f"Error starting ngrok tunnel: {e}")

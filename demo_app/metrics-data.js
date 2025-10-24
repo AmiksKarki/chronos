@@ -56,7 +56,7 @@ const metricsData = {
             status: 'baseline'
         }
     },
-    
+
     featureImportance: [
         { name: 'Previous Close Price', importance: 0.85 },
         { name: 'Trading Volume', importance: 0.72 },
