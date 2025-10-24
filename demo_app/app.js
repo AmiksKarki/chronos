@@ -13,7 +13,7 @@ const state = {
 	modelLoaded: false,
 	hasSentiment: false,
 	selectedTicker: null,
-	minDemoWindow: 1,
+	minDemoWindow: 50,
 };
 
 // Initialize the application
@@ -89,7 +89,7 @@ async function loadModel() {
 			if (config.success) {
 				state.minDemoWindow = config.minDemoWindow;
 			}
-		} else state.minDemoWindow = 1;
+		}
 
 		const response = await fetch(`/api/model/load`, {
 			method: "POST",
@@ -144,9 +144,8 @@ function filterDataForTicker() {
 
 function initializeDemoState() {
 	filterDataForTicker();
-	const initialDays = Math.min(state.minDemoWindow, state.testData.length - 10);
-	state.demoData = state.testData.slice(0, initialDays);
-	state.currentDay = initialDays;
+	state.demoData = state.testData.slice(0, state.minDemoWindow);
+	state.currentDay = state.minDemoWindow;
 	updateInfoDisplay();
 }
 
