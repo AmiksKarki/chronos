@@ -9,11 +9,12 @@ from sklearn.preprocessing import StandardScaler
 import tensorflow as tf
 from tensorflow.keras import layers, models, optimizers, callbacks
 import joblib
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, confusion_matrix
 
 class LSTMPredictor:
     def __init__(self, seq_len=60, prediction_days=5,
                  lstm_units=[256, 128, 64], dropout_rate=0.2, dense_units=64,
-                 learning_rate=0.001, batch_size=128,feature_cols=None):
+                 learning_rate=0.001, batch_size=128,feature_cols=None, target_type="return"):
         """
         Initialize LSTM predictor with configuration.
         
@@ -34,6 +35,7 @@ class LSTMPredictor:
         self.dense_units = dense_units
         self.learning_rate = learning_rate
         self.batch_size = batch_size
+        self.target_type = target_type
         
         self.model = None
         self.feature_cols = feature_cols
@@ -74,7 +76,13 @@ class LSTMPredictor:
 
                 last_prices.append(prices[last_idx])
 
-                y_window = (future_prices / prices[last_idx] - 1.0).astype(np.float32)
+                if self.target_type == 'return':
+                    y_window = (future_prices / prices[last_idx] - 1.0).astype(np.float32)
+                elif self.target_type == 'direction':
+                    y_window = ((future_prices / prices[last_idx] - 1.0) > 0).astype(np.float32)
+                else:
+                    raise ValueError(f"Unsupported target_type: {self.target_type}")
+
                 y_list.append(y_window)
 
                 if return_metadata:
@@ -235,6 +243,55 @@ class LSTMPredictor:
         if preds.ndim == 1:
             preds = preds.reshape(-1, 1)
 
+
+        if self.target_type == 'direction':
+            # For direction task, model outputs probabilities or 0/1 scores per future day.
+            # Binarize predictions at 0.5 and compute per-day classification metrics against y_test.
+            preds_prob = preds.copy()
+            preds_bin = (preds_prob >= 0.5).astype(int)
+
+            # y_test was produced earlier by build_sequences_for_price_prediction and is available here.
+            y_true_bin = y_test.astype(int)
+
+            n_days = y_true_bin.shape[1]
+            classification_metrics = {}
+
+            for d in range(n_days):
+                y_t = y_true_bin[:, d]
+                y_p_prob = preds_prob[:, d]
+                y_p = preds_bin[:, d]
+
+                acc = accuracy_score(y_t, y_p)
+                prec = precision_score(y_t, y_p, zero_division=0)
+                rec = recall_score(y_t, y_p, zero_division=0)
+                f1 = f1_score(y_t, y_p, zero_division=0)
+                try:
+                    auc = roc_auc_score(y_t, y_p_prob)
+                except ValueError:
+                    auc = float('nan')  # occurs when only one class present
+
+                # Ensure 2x2 confusion matrix with labels [0,1]
+                cm = confusion_matrix(y_t, y_p, labels=[0, 1])
+                tn, fp, fn, tp = cm.ravel()
+
+                classification_metrics[f"day_{d+1}"] = {
+                    "accuracy": float(acc),
+                    "precision": float(prec),
+                    "recall": float(rec),
+                    "f1": float(f1),
+                    "roc_auc": float(auc),
+                    "tn": int(tn),
+                    "fp": int(fp),
+                    "fn": int(fn),
+                    "tp": int(tp)
+                }
+
+                print(f"Day {d+1} (classification): ACC={acc:.4f}, PREC={prec:.4f}, REC={rec:.4f}, F1={f1:.4f}, AUC={auc if not np.isnan(auc) else 'nan'}")
+
+            # Persist metrics for external inspection
+            self.last_classification_metrics = classification_metrics
+            return classification_metrics
+            
         # collect ground-truth y from test_ds (same ordering)
         y_true = np.vstack([y for _, y in test_ds])
         y_true = np.asarray(y_true)
