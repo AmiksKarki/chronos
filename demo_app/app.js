@@ -1,4 +1,6 @@
+// ==============================
 // Application State
+// ==============================
 const state = {
 	allData: null,
 	testData: null,
@@ -14,35 +16,31 @@ const state = {
 	hasSentiment: false,
 	selectedTicker: null,
 	minDemoWindow: 50,
+
+	// Trading State
+	totalMoney: 1000,
+	moneyInStocks: 0,
+	stocksOwned: 0,
+	aiSuggestion: "Analyzing...",
 };
 
+// ==============================
 // Initialize the application
+// ==============================
 async function init() {
 	console.log("Initializing application...");
 	showLoading(true);
 
 	try {
-		// Load test data
 		await loadTestData();
-
-		// Load model
 		await loadModel();
-
-		// Populate ticker select
 		populateTickerSelect();
-
-		// Initialize demo state
 		initializeDemoState();
-
-		// Render initial chart
 		renderChart();
-
-		// Setup event listeners
 		setupEventListeners();
-
-		// Check if prediction is needed
 		await checkAndMakePrediction();
 
+		updateTradingDisplay();
 		showLoading(false);
 	} catch (error) {
 		console.error("Initialization error:", error);
@@ -51,62 +49,49 @@ async function init() {
 	}
 }
 
+// ==============================
 // Load test data from backend
+// ==============================
 async function loadTestData() {
 	try {
 		const response = await fetch(`/api/data/test`);
 		const data = await response.json();
-		if (!response.ok) {
-			throw new Error(
-				data.error + (data.traceback ? `\n${data.traceback}` : "")
-			);
-		}
+		if (!response.ok) throw new Error(data.error || "Failed to load data");
 
 		state.allData = data.data;
 		state.hasSentiment = data.has_sentiment;
-
-		console.log(
-			`Loaded ${state.allData.length} days of test data for all tickers`
-		);
+		console.log(`Loaded ${state.allData.length} days of test data`);
 	} catch (error) {
 		console.error("Error loading test data:", error);
 		throw error;
 	}
 }
 
+// ==============================
 // Load model
+// ==============================
 async function loadModel() {
 	updateModelStatus("loading", "Loading model...");
-
 	try {
-		const modelSelect = document.getElementById("modelSelect");
-		const modelType = modelSelect.value;
-
-		// Load model config for LSTM
+		const modelType = document.getElementById("modelSelect").value;
 		if (modelType === "lstm") {
-			const configResp = await fetch("/api/model/config");
-			const config = await configResp.json();
-			if (config.success) {
-				state.minDemoWindow = config.minDemoWindow;
-			}
+			const cfg = await (await fetch("/api/model/config")).json();
+			if (cfg.success) state.minDemoWindow = cfg.minDemoWindow;
 		}
 
-		const response = await fetch(`/api/model/load`, {
+		const res = await fetch(`/api/model/load`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ model_type: modelType }),
 		});
 
-		if (!response.ok) throw new Error("Failed to load model");
-
-		const data = await response.json();
+		if (!res.ok) throw new Error("Model load failed");
+		const data = await res.json();
 		state.modelLoaded = data.success;
 
-		if (state.modelLoaded) {
+		if (state.modelLoaded)
 			updateModelStatus("success", "✅ Model loaded successfully!");
-		} else {
-			throw new Error(data.error || "Unknown error");
-		}
+		else throw new Error(data.error || "Unknown model error");
 	} catch (error) {
 		console.error("Error loading model:", error);
 		updateModelStatus("error", "❌ Failed to load model");
@@ -115,30 +100,29 @@ async function loadModel() {
 	}
 }
 
-// Populate ticker select dropdown
+// ==============================
+// Setup Ticker Select
+// ==============================
 function populateTickerSelect() {
 	const tickers = [...new Set(state.allData.map((d) => d.ticker))];
 	const select = document.getElementById("tickerSelect");
 	select.innerHTML = "";
-
-	tickers.forEach((ticker) => {
+	tickers.forEach((t) => {
 		const option = document.createElement("option");
-		option.value = ticker;
-		option.textContent = ticker;
+		option.value = t;
+		option.textContent = t;
 		select.appendChild(option);
 	});
-
 	state.selectedTicker = tickers[0];
 	select.value = state.selectedTicker;
 }
 
-// Filter data for selected ticker
+// ==============================
+// Demo Initialization
+// ==============================
 function filterDataForTicker() {
 	state.testData = state.allData.filter(
 		(d) => d.ticker === state.selectedTicker
-	);
-	console.log(
-		`Filtered data for ${state.selectedTicker}, ${state.testData.length} records found.`
 	);
 }
 
@@ -147,34 +131,94 @@ function initializeDemoState() {
 	state.demoData = state.testData.slice(0, state.minDemoWindow);
 	state.currentDay = state.minDemoWindow;
 	updateInfoDisplay();
+	resetTradingState();
+	updateTradingDisplay();
 }
 
-// Check if prediction is needed and make it
+// ==============================
+// Trading Logic
+// ==============================
+function resetTradingState() {
+	state.totalMoney = 10000;
+	state.moneyInStocks = 0;
+	state.stocksOwned = 0;
+	state.aiSuggestion = "Analyzing...";
+	updateTradingDisplay();
+}
+
+function updateTradingDisplay() {
+	document.getElementById("totalMoney").textContent =
+		state.totalMoney.toFixed(2);
+	document.getElementById("moneyInStocks").textContent =
+		state.moneyInStocks.toFixed(2);
+	document.getElementById("stocksOwned").textContent = state.stocksOwned;
+
+	const suggestionBox = document.getElementById("aiSuggestionBox");
+	const text = document.getElementById("aiSuggestionText");
+	text.textContent = state.aiSuggestion;
+
+	suggestionBox.className = "ai-suggestion-box"; // reset
+	if (state.aiSuggestion.includes("BUY")) suggestionBox.classList.add("buy");
+	else if (state.aiSuggestion.includes("SELL"))
+		suggestionBox.classList.add("sell");
+	else if (state.aiSuggestion.includes("HOLD"))
+		suggestionBox.classList.add("hold");
+	else suggestionBox.classList.add("wait");
+}
+
+function handleBuy() {
+	const todayPrice = state.demoData[state.currentDay - 1].close; // yesterday's close predicts today's buy price
+	if (state.totalMoney < todayPrice) {
+		alert("You don't have enough money to buy any stocks!");
+		return;
+	}
+
+	const maxStocks = Math.floor(state.totalMoney / todayPrice);
+	state.stocksOwned = maxStocks;
+	state.moneyInStocks = maxStocks * todayPrice;
+	state.totalMoney -= state.moneyInStocks; // subtract cash used to buy stocks
+
+	console.log(`Bought ${maxStocks} stocks at $${todayPrice.toFixed(2)} each`);
+	updateTradingDisplay();
+	handleNextDay();
+}
+
+function handleSell() {
+	if (state.stocksOwned === 0) {
+		alert("You don't own any stocks to sell!");
+		return;
+	}
+
+	const todayPrice = state.demoData[state.currentDay - 1].close; // price at selling
+	const saleAmount = state.stocksOwned * todayPrice;
+	state.totalMoney += saleAmount; // add cash from selling
+	state.stocksOwned = 0;
+	state.moneyInStocks = 0;
+
+	console.log(
+		`Sold all stocks at $${todayPrice.toFixed(
+			2
+		)} each for $${saleAmount.toFixed(2)}`
+	);
+	updateTradingDisplay();
+	handleNextDay();
+}
+
+// ==============================
+// Prediction & AI Suggestion
+// ==============================
 async function checkAndMakePrediction() {
 	if (!state.modelLoaded) return;
-
-	const expectedPredictions = Math.max(
-		0,
-		state.demoData.length - state.minDemoWindow
-	);
 	const shouldPredict =
 		state.demoData.length < state.testData.length &&
-		state.predictions.length <= expectedPredictions;
+		state.predictions.length <=
+			Math.max(0, state.demoData.length - state.minDemoWindow);
 
-	if (shouldPredict) {
-		await makePrediction();
-	}
-
-	// Enable buttons if we have predictions
-	if (
-		state.predictions.length > 0 &&
-		state.currentDay < state.testData.length
-	) {
+	if (shouldPredict) await makePrediction();
+	if (state.predictions.length > 0 && state.currentDay < state.testData.length)
 		enableButtons(true);
-	}
 }
 
-// Make prediction for next day
 async function makePrediction() {
 	try {
 		const response = await fetch(`api/predict`, {
@@ -188,93 +232,76 @@ async function makePrediction() {
 		});
 
 		if (!response.ok) throw new Error("Prediction failed");
-
 		const result = await response.json();
 		const prediction = result.prediction;
 
-		// Get next day data
 		const nextDayIdx = state.demoData.length;
 		const nextDayData = state.testData[nextDayIdx];
 		const nextDate = nextDayData.date;
 
-		// Convert prediction (returns) to price
+		// current (yesterday) price and today's predicted price
 		const currentPrice = state.demoData[state.demoData.length - 1].close;
 		const predictedPrice = currentPrice * (1 + prediction);
 
-		// Store results
 		state.predictions.push(prediction);
 		state.predictedPrices.push(predictedPrice);
 		state.dates.push(nextDate);
 		state.pendingActualPrices.push(nextDayData.close);
 
-		// Update chart
+		// ✅ compute AI suggestion for next day
+		updateAISuggestion(predictedPrice, currentPrice);
+
 		renderChart();
 
-		console.log("Prediction made:", predictedPrice);
+		console.log(
+			`Predicted ${nextDate}: ${predictedPrice.toFixed(2)} (change ${(
+				prediction * 100
+			).toFixed(2)}%)`
+		);
 	} catch (error) {
 		console.error("Error making prediction:", error);
 		showError("Failed to make prediction: " + error.message);
 	}
 }
 
-// Handle UP button click
-async function handleUpClick() {
-	await handleDirectionPrediction("up");
+// ==============================
+// AI Suggestion Logic
+// ==============================
+function updateAISuggestion(predictedPrice, currentPrice) {
+	const change = predictedPrice - currentPrice;
+	let suggestion = "WAIT";
+
+	if (state.stocksOwned === 0) {
+		if (change > 0)
+			suggestion = "BUY 📈 (Expected +$" + change.toFixed(2) + ")";
+		else
+			suggestion = "WAIT 📉 (Expected -$" + Math.abs(change).toFixed(2) + ")";
+	} else {
+		if (change < 0)
+			suggestion = "SELL 📉 (Expected -$" + Math.abs(change).toFixed(2) + ")";
+		else suggestion = "HOLD 📈 (Expected +$" + change.toFixed(2) + ")";
+	}
+
+	state.aiSuggestion = suggestion;
+	console.log("AI Suggestion:", suggestion);
+	updateTradingDisplay();
 }
 
-// Handle DOWN button click
-async function handleDownClick() {
-	await handleDirectionPrediction("down");
-}
-
-// Handle direction prediction
-async function handleDirectionPrediction(userPrediction) {
-	enableButtons(false);
-
-	const latestIdx = state.predictions.length - 1;
-	const currentPrice = state.demoData[state.demoData.length - 1].close;
-	const actualPrice = state.pendingActualPrices[0];
-
-	const actualDirection = actualPrice > currentPrice ? "up" : "down";
-	const isCorrect = userPrediction === actualDirection;
-
-	// Calculate AI prediction
-	const predictedPrice = state.predictedPrices[latestIdx];
-	const aiDirection = predictedPrice > currentPrice ? "up" : "down";
-	const aiCorrect = aiDirection === actualDirection;
-
-	// Store result
-	state.directionPredictions.push({
-		prediction: userPrediction,
-		actual: actualDirection,
-		correct: isCorrect,
-		aiPrediction: aiDirection,
-		aiCorrect: aiCorrect,
-	});
-
-	// Update scores
-	updateScores();
-
-	// Advance to next day
-	await advanceToNextDay();
-}
-
-// Handle Next Day button click
+// ==============================
+// Advance to Next Day
+// ==============================
 async function handleNextDay() {
 	enableButtons(false);
 	await advanceToNextDay();
 }
 
-// Advance to next day
 async function advanceToNextDay() {
 	if (state.currentDay >= state.testData.length) return;
 
-	// Add predicted day to demo data
 	const nextDayIdx = state.demoData.length;
 	const nextDayData = state.testData[nextDayIdx];
 	state.demoData.push(nextDayData);
 
-	// Reveal actual price
 	if (state.pendingActualPrices.length > 0) {
 		const actualPrice = state.pendingActualPrices.shift();
 		state.actualPrices.push(actualPrice);
@@ -282,70 +309,56 @@ async function advanceToNextDay() {
 
 	state.currentDay++;
 	updateInfoDisplay();
-
-	// Update chart
 	renderChart();
-
-	// Check for next prediction
 	await checkAndMakePrediction();
 }
 
-// Reset demo
+// ==============================
+// Reset Demo
+// ==============================
 async function handleReset(isSwitchingTicker = false) {
 	if (
 		!isSwitchingTicker &&
 		!confirm("Are you sure you want to reset the demo?")
-	) {
+	)
 		return;
-	}
 
-	// Reset state
-	initializeDemoState(); // This will re-filter and slice the data
+	initializeDemoState();
 	state.predictions = [];
 	state.actualPrices = [];
 	state.predictedPrices = [];
 	state.dates = [];
 	state.directionPredictions = [];
 	state.pendingActualPrices = [];
-
-	// Reset UI
 	updateInfoDisplay();
-	updateScores();
 	enableButtons(false);
-
-	// Re-render chart
 	renderChart();
-
-	// Make initial prediction
 	await checkAndMakePrediction();
 }
 
-// Render Plotly chart
+// ==============================
+// UI Helpers
+// ==============================
 function renderChart() {
 	const traces = [];
 
-	// Historical data: up to the last day before predictions, plus connect to first actual price
-	const initialDays = state.demoData.length - state.predictions.length;
-	let histDates = state.demoData.slice(0, initialDays).map((d) => d.date);
-	let histPrices = state.demoData.slice(0, initialDays).map((d) => d.close);
+	// --- Historical Data (Blue) ---
+	const histDates = state.testData
+		.slice(0, state.currentDay)
+		.map((d) => d.date);
+	const histPrices = state.testData
+		.slice(0, state.currentDay)
+		.map((d) => d.close);
 
-	// If there is at least one prediction, connect the last blue point to the first green dot
-	if (state.dates.length > 0 && state.actualPrices.length > 0) {
-		histDates = [...histDates, state.dates[0]];
-		histPrices = [...histPrices, state.actualPrices[0]];
-	}
+	traces.push({
+		x: histDates,
+		y: histPrices,
+		mode: "lines",
+		name: `Historical (${state.selectedTicker})`,
+		line: { color: "#1f77b4", width: 2 },
+	});
 
-	if (histDates.length > 0) {
-		traces.push({
-			x: histDates,
-			y: histPrices,
-			mode: "lines",
-			name: `Historical Data (${state.selectedTicker})`,
-			line: { color: "#1f77b4", width: 2 },
-		});
-	}
-
-	// Actual prices
+	// --- Actual Future Prices (Green) ---
 	if (state.dates.length > 0 && state.actualPrices.length > 0) {
 		traces.push({
 			x: state.dates.slice(0, state.actualPrices.length),
@@ -357,108 +370,54 @@ function renderChart() {
 		});
 	}
 
-	// Predicted prices
+	// --- Predicted Future Prices (Red) ---
 	if (state.dates.length > 0 && state.predictedPrices.length > 0) {
-		if (state.predictedPrices.length === 1) {
-			// Single prediction - isolated dot
-			traces.push({
-				x: [state.dates[0]],
-				y: [state.predictedPrices[0]],
-				mode: "markers",
-				name: "LSTM Predictions",
-				marker: { size: 8, symbol: "triangle-up", color: "#d62728" },
-			});
-		} else {
-			// Multiple predictions - connect all but last
-			const connectedDates = state.dates.slice(0, -1);
-			const connectedPrices = state.predictedPrices.slice(0, -1);
-			const latestDate = state.dates[state.dates.length - 1];
-			const latestPrice =
-				state.predictedPrices[state.predictedPrices.length - 1];
-
-			traces.push({
-				x: connectedDates,
-				y: connectedPrices,
-				mode: "lines+markers",
-				name: "LSTM Predictions",
-				line: { color: "#d62728", width: 1.5 },
-				marker: { size: 6, symbol: "triangle-up", color: "#d62728" },
-			});
-
-			traces.push({
-				x: [latestDate],
-				y: [latestPrice],
-				mode: "markers",
-				name: "Latest Prediction",
-				marker: { size: 8, symbol: "triangle-up", color: "#d62728" },
-				showlegend: false,
-			});
-		}
+		traces.push({
+			x: state.dates,
+			y: state.predictedPrices,
+			mode: "lines+markers",
+			name: "Predicted Prices",
+			line: { color: "#d62728", width: 2 },
+			marker: { size: 6, symbol: "triangle-up", color: "#d62728" },
+		});
 	}
 
-	// Add vertical soft lines for every prediction date
-	const shapes = (state.dates || []).map((date) => ({
-		type: "line",
-		xref: "x",
-		yref: "paper",
-		x0: date,
-		x1: date,
-		y0: 0,
-		y1: 1,
-		line: {
-			color: "rgba(200,200,255,0.18)",
-			width: 1,
-			dash: "dot",
-		},
-	}));
+	// --- Latest Prediction Highlight ---
+	if (state.dates.length > 0 && state.predictedPrices.length > 0) {
+		const latestDate = state.dates[state.dates.length - 1];
+		const latestPrice = state.predictedPrices[state.predictedPrices.length - 1];
+		traces.push({
+			x: [latestDate],
+			y: [latestPrice],
+			mode: "markers",
+			name: "Latest Prediction",
+			marker: { size: 10, symbol: "triangle-up", color: "#ff5555" },
+			showlegend: false,
+		});
+	}
 
-	const layout = {
-		title: "",
-		template: "plotly_dark",
-		paper_bgcolor: "rgba(0,0,0,0)",
-		plot_bgcolor: "rgba(0,0,0,0)",
-		xaxis: {
-			title: "Date",
-			gridcolor: "rgba(255,255,255,0.1)",
-			color: "#ffffff",
-		},
-		yaxis: {
-			title: "Price ($)",
-			gridcolor: "rgba(255,255,255,0.1)",
-			color: "#ffffff",
-		},
-		legend: {
-			orientation: "h",
-			yanchor: "top",
-			y: -0.12,
-			xanchor: "center",
-			x: 0.5,
+	// --- Plot Layout ---
+	Plotly.newPlot(
+		"chart",
+		traces,
+		{
+			template: "plotly_dark",
+			paper_bgcolor: "rgba(0,0,0,0)",
+			plot_bgcolor: "rgba(0,0,0,0)",
+			margin: { t: 20, b: 60, l: 60, r: 20 },
 			font: { color: "#ffffff" },
 		},
-		margin: { t: 20, b: 60, l: 60, r: 20 },
-		font: { color: "#ffffff" },
-		shapes: shapes,
-	};
-
-	const config = {
-		responsive: true,
-		displayModeBar: true,
-		displaylogo: false,
-	};
-
-	Plotly.newPlot("chart", traces, layout, config);
+		{ responsive: true, displaylogo: false }
+	);
 }
 
-// Update model status indicator
-function updateModelStatus(status, message) {
-	const indicator = document.querySelector(".status-indicator");
-	const text = document.querySelector(".status-text");
-
-	indicator.className = "status-indicator " + status;
-	text.textContent = message;
+function updateModelStatus(status, msg) {
+	const ind = document.querySelector(".status-indicator");
+	const txt = document.querySelector(".status-text");
+	ind.className = "status-indicator " + status;
+	txt.textContent = msg;
 }
 
-// Update info display
 function updateInfoDisplay() {
 	document.getElementById(
 		"currentDay"
@@ -468,99 +427,26 @@ function updateInfoDisplay() {
 	).textContent = `Predictions: ${state.predictions.length}`;
 }
 
-// Update scores display
-function updateScores() {
-	if (state.directionPredictions.length === 0) return;
-
-	const latest =
-		state.directionPredictions[state.directionPredictions.length - 1];
-	const userCorrect = state.directionPredictions.filter(
-		(p) => p.correct
-	).length;
-	const aiCorrect = state.directionPredictions.filter(
-		(p) => p.aiCorrect
-	).length;
-	const total = state.directionPredictions.length;
-
-	// User score
-	document.getElementById("userScore").textContent = `${userCorrect}/${total}`;
-	document.getElementById("userPercent").textContent = `${(
-		(userCorrect / total) *
-		100
-	).toFixed(1)}%`;
-
-	const userResult = document.getElementById("userResult");
-	userResult.textContent = latest.correct ? "✓ CORRECT!" : "✗ WRONG!";
-	userResult.className =
-		"score-result " + (latest.correct ? "correct" : "wrong");
-
-	// AI score
-	document.getElementById("aiScore").textContent = `${aiCorrect}/${total}`;
-	document.getElementById("aiPercent").textContent = `${(
-		(aiCorrect / total) *
-		100
-	).toFixed(1)}%`;
-
-	const aiResult = document.getElementById("aiResult");
-	aiResult.textContent = latest.aiCorrect ? "✓ CORRECT!" : "✗ WRONG!";
-	aiResult.className =
-		"score-result " + (latest.aiCorrect ? "correct" : "wrong");
+function enableButtons(enable) {
+	document.getElementById("nextBtn").disabled = !enable;
+	document.getElementById("buyBtn").disabled = !enable;
+	document.getElementById("sellBtn").disabled = !enable;
 }
 
-// Show/hide scores section
-function showScores() {
-	document.getElementById("scoresSection").style.display = "block";
-}
-
-// Enable/disable control buttons
-function enableButtons(enabled) {
-	document.getElementById("upBtn").disabled = !enabled;
-	document.getElementById("downBtn").disabled = !enabled;
-	document.getElementById("nextBtn").disabled = !enabled;
-}
-
-// Show/hide loading overlay
 function showLoading(show) {
 	const overlay = document.getElementById("loadingOverlay");
-	if (show) {
-		overlay.classList.remove("hidden");
-	} else {
-		overlay.classList.add("hidden");
-	}
+	if (show) overlay.classList.remove("hidden");
+	else overlay.classList.add("hidden");
 }
 
-// Show error message
-function showError(message) {
-	alert("Error: " + message);
+function showError(msg) {
+	alert("Error: " + msg);
 }
 
-// Handle ticker change
-async function handleTickerChange(event) {
-	state.selectedTicker = event.target.value;
-	console.log(`Ticker changed to: ${state.selectedTicker}`);
-	showLoading(true);
-	await handleReset(true); // Reset the demo for the new ticker
-	showLoading(false);
-}
-
-// Handle model change
-async function handleModelChange(event) {
-	console.log(`Model changed to: ${event.target.value}`);
-	showLoading(true);
-
-	// Reload the model
-	await loadModel();
-
-	// Reset the demo
-	await handleReset(true);
-
-	showLoading(false);
-}
-
-// Setup event listeners
+// ==============================
+// Event Listeners
+// ==============================
 function setupEventListeners() {
-	document.getElementById("upBtn").addEventListener("click", handleUpClick);
-	document.getElementById("downBtn").addEventListener("click", handleDownClick);
 	document.getElementById("nextBtn").addEventListener("click", handleNextDay);
 	document
 		.getElementById("resetBtn")
@@ -571,20 +457,34 @@ function setupEventListeners() {
 	document
 		.getElementById("modelSelect")
 		.addEventListener("change", handleModelChange);
+	document.getElementById("buyBtn").addEventListener("click", handleBuy);
+	document.getElementById("sellBtn").addEventListener("click", handleSell);
 }
 
-// Initialize on page load
-document.addEventListener("DOMContentLoaded", init);
+async function handleTickerChange(e) {
+	state.selectedTicker = e.target.value;
+	showLoading(true);
+	await handleReset(true);
+	showLoading(false);
+}
 
-// Mobile navigation functionality
-document.addEventListener("DOMContentLoaded", function () {
+async function handleModelChange(e) {
+	showLoading(true);
+	await loadModel();
+	await handleReset(true);
+	showLoading(false);
+}
+
+// ==============================
+// Initialize
+// ==============================
+document.addEventListener("DOMContentLoaded", init);
+document.addEventListener("DOMContentLoaded", () => {
 	const navToggle = document.querySelector(".nav-toggle");
 	const navMenu = document.querySelector(".nav-menu");
-
-	if (navToggle && navMenu) {
-		navToggle.addEventListener("click", function () {
+	if (navToggle && navMenu)
+		navToggle.addEventListener("click", () => {
 			navMenu.classList.toggle("active");
 			navToggle.classList.toggle("active");
 		});
-	}
 });

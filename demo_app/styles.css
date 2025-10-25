@@ -25,6 +25,11 @@ body {
 	line-height: 1.6;
 }
 
+a {
+	text-decoration: none;
+	color: inherit;
+}
+
 /* Navigation Bar */
 .navbar {
 	background-color: var(--bg-secondary);
@@ -299,36 +304,6 @@ header {
 	cursor: not-allowed;
 }
 
-.btn-up {
-	background: linear-gradient(135deg, #2ca02c 0%, #1f7c1f 100%);
-	color: white;
-}
-
-.btn-up:hover:not(:disabled) {
-	transform: translateY(-2px);
-	box-shadow: 0 6px 12px rgba(44, 160, 44, 0.4);
-}
-
-.btn-down {
-	background: linear-gradient(135deg, #d62728 0%, #a01f20 100%);
-	color: white;
-}
-
-.btn-down:hover:not(:disabled) {
-	transform: translateY(-2px);
-	box-shadow: 0 6px 12px rgba(214, 39, 40, 0.4);
-}
-
-.btn-next {
-	background: linear-gradient(135deg, #1f77b4 0%, #155a8a 100%);
-	color: white;
-}
-
-.btn-next:hover:not(:disabled) {
-	transform: translateY(-2px);
-	box-shadow: 0 6px 12px rgba(31, 119, 180, 0.4);
-}
-
 .btn-reset {
 	background: linear-gradient(135deg, #666 0%, #444 100%);
 	color: white;
@@ -340,68 +315,49 @@ header {
 	box-shadow: 0 6px 12px rgba(102, 102, 102, 0.4);
 }
 
-/* Scores Section */
-.scores-section {
-	margin-top: 15px;
-	padding-top: 15px;
-	border-top: 1px solid var(--border-color);
-}
-
-.scores-section h3 {
-	font-size: 1rem;
-	margin-bottom: 10px;
-	color: var(--text-primary);
-}
-
-.score-cards {
+.trade-buttons {
 	display: flex;
-	flex-direction: row; /* Changed to row */
 	gap: 10px;
-	margin-bottom: 20px;
+	margin-top: 10px;
 }
 
-.score-card {
-	background-color: var(--bg-tertiary);
+.trade-buttons button {
+	background: linear-gradient(135deg, #1f77b4 0%, #155a8a 100%);
+	color: white;
+}
+
+.trade-buttons button:hover:not(:disabled) {
+	transform: translateY(-2px);
+	box-shadow: 0 6px 12px rgba(31, 119, 180, 0.4);
+}
+
+.ai-suggestion-box {
+	padding: 10px;
 	border-radius: 8px;
-	padding: 12px;
 	text-align: center;
-	flex: 1; /* Allow cards to grow equally */
-}
-
-.score-label {
-	font-size: 0.8rem;
-	color: var(--text-secondary);
-	margin-bottom: 5px;
-}
-
-.score-value {
-	font-size: 1.5rem;
-	font-weight: bold;
-	color: var(--text-primary);
-	margin-bottom: 3px;
-}
-
-.score-percent {
-	font-size: 1rem;
-	color: var(--accent-blue);
-	margin-bottom: 8px;
-}
-
-.score-result {
-	font-size: 0.85rem;
 	font-weight: 600;
-	padding: 4px 8px;
-	border-radius: 4px;
+	transition: background 0.3s ease;
+	margin-top: 10px;
 }
 
-.score-result.correct {
-	background-color: rgba(44, 160, 44, 0.2);
-	color: var(--accent-green);
+.ai-suggestion-box.buy {
+	background-color: rgba(0, 255, 0, 0.2);
+	color: #00ff7f;
 }
 
-.score-result.wrong {
-	background-color: rgba(214, 39, 40, 0.2);
-	color: var(--accent-red);
+.ai-suggestion-box.sell {
+	background-color: rgba(255, 0, 0, 0.2);
+	color: #ff4c4c;
+}
+
+.ai-suggestion-box.hold {
+	background-color: rgba(255, 255, 0, 0.15);
+	color: #ffcc00;
+}
+
+.ai-suggestion-box.wait {
+	background-color: rgba(255, 255, 255, 0.1);
+	color: #cccccc;
 }
 
 /* Chart Area */
@@ -1341,7 +1297,7 @@ header {
 		gap: 10px;
 		align-items: flex-start;
 	}
-	
+
 	.news-meta {
 		flex-direction: column;
 		gap: 6px;

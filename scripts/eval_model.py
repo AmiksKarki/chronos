@@ -51,12 +51,16 @@ def split_data(df, cfg):
 def main():
     parser = argparse.ArgumentParser(description="Load and evaluate a trained model.")
     parser.add_argument("--model", choices=["lstm", "xgb", "ridge"], required=True, help="Model type to load")
+    parser.add_argument("--use-sentiment", action="store_true", default=True,
+                       help="Include sentiment features (default: True)")
+    parser.add_argument("--no-sentiment", action="store_false", dest="use_sentiment",
+                       help="Exclude sentiment features")
     parser.add_argument("--save-predictions", action="store_true", default=False, help="Save predictions to CSV")
     args = parser.parse_args()
 
     print(f"Loading config and data...")
     cfg = load_config()
-    df = load_data(cfg)
+    df = load_data(cfg,use_sentiment=args.use_sentiment)
     df = prepare_data(df)
     test_df = split_data(df, cfg)
 
