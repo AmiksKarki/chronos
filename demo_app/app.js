@@ -15,7 +15,7 @@ const state = {
 	modelLoaded: false,
 	hasSentiment: false,
 	selectedTicker: null,
-	minDemoWindow: 50,
+	minDemoWindow: 100,
 
 	// Trading State
 	totalMoney: 1000,
@@ -76,7 +76,7 @@ async function loadModel() {
 		const modelType = document.getElementById("modelSelect").value;
 		if (modelType === "lstm") {
 			const cfg = await (await fetch("/api/model/config")).json();
-			if (cfg.success) state.minDemoWindow = cfg.minDemoWindow;
+			if (cfg.success) state.minDemoWindow = Math.max(cfg.minDemoWindow, 100);
 		}
 
 		const res = await fetch(`/api/model/load`, {
@@ -167,7 +167,12 @@ function updateTradingDisplay() {
 }
 
 function handleBuy() {
-	const todayPrice = state.demoData[state.currentDay - 1].close; // yesterday's close predicts today's buy price
+	if (state.currentDay >= state.testData.length) {
+		alert("Market Not opened!");
+		return;
+	}
+
+	const todayPrice = state.testData[state.currentDay].low; // yesterday's close predicts today's buy price
 	if (state.totalMoney < todayPrice) {
 		alert("You don't have enough money to buy any stocks!");
 		return;
@@ -188,8 +193,12 @@ function handleSell() {
 		alert("You don't own any stocks to sell!");
 		return;
 	}
+	if (state.currentDay >= state.testData.length) {
+		alert("Market Not opened!");
+		return;
+	}
 
-	const todayPrice = state.demoData[state.currentDay - 1].close; // price at selling
+	const todayPrice = state.testData[state.currentDay].high; // price at selling
 	const saleAmount = state.stocksOwned * todayPrice;
 	state.totalMoney += saleAmount; // add cash from selling
 	state.stocksOwned = 0;
@@ -272,8 +281,11 @@ function updateAISuggestion(predictedPrice, currentPrice) {
 	let suggestion = "WAIT";
 
 	if (state.stocksOwned === 0) {
-		if (change > 0)
+		if (change > 0.2)
 			suggestion = "BUY 📈 (Expected +$" + change.toFixed(2) + ")";
+		else if (change > 0)
+			suggestion =
+				"WAIT (LOW CHANGE) 📉 (Expected +$" + change.toFixed(2) + ")";
 		else
 			suggestion = "WAIT 📉 (Expected -$" + Math.abs(change).toFixed(2) + ")";
 	} else {
