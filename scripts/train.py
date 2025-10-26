@@ -95,6 +95,8 @@ def main():
     # Model selection
     parser.add_argument("--model", choices=["lstm", "xgb", "ridge"], required=True,
                        help="Model type to train")
+    parser.add_argument("target_type", choices=["return", "price"], default="return",
+                       help=" Target type (default: return)")
     
     # Common parameters
     parser.add_argument("--use-sentiment", action="store_true", default=True,
@@ -182,7 +184,8 @@ def main():
             dense_units=args.dense_units,
             learning_rate=args.learning_rate,
             batch_size=args.batch_size,
-            feature_cols=feature_cols
+            feature_cols=feature_cols,
+            target_type=args.target_type
         )
         
         print(f"LSTM Configuration:")
@@ -203,7 +206,8 @@ def main():
             learning_rate=args.lr,
             subsample=args.subsample,
             colsample_bytree=args.colsample,
-            feature_cols=feature_cols
+            feature_cols=feature_cols,
+            target_type=args.target_type
         )
         
         print(f"XGBoost Configuration:")

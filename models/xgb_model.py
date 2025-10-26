@@ -3,14 +3,15 @@ import pandas as pd
 from pathlib import Path
 from scipy.stats import spearmanr, pearsonr
 from sklearn.metrics import mean_squared_error, mean_absolute_error, mean_absolute_percentage_error
-from xgboost import XGBRegressor
+from xgboost import XGBRegressor, XGBClassifier
 import joblib
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, confusion_matrix
 
 class XGBPredictor:
     
     def __init__(self, n_estimators=800, max_depth=6, learning_rate=0.05, 
                  subsample=0.8, colsample_bytree=0.8, reg_lambda=1.0, 
-                 n_jobs=4, tree_method="hist", feature_cols=None):
+                 n_jobs=4, tree_method="hist", feature_cols=None, target_type="return"):
         """
         Initialize XGBoost predictor with configuration.
         
@@ -32,6 +33,7 @@ class XGBPredictor:
         self.reg_lambda = reg_lambda
         self.n_jobs = n_jobs
         self.tree_method = tree_method
+        self.target_type = target_type
         
         self.model = None
         self.feature_cols = feature_cols
@@ -49,14 +51,14 @@ class XGBPredictor:
         """
         Train the XGBoost model.
         """
-        
+
         # Prepare features and targets
         X_train = train_df[self.feature_cols]
-        y_train = train_df["ret_t1_cc"]
-        
+        y_train = train_df["ret_t1_cc"] if self.target_type == "return" else train_df["ret_t1_cc"].apply(lambda x: 1 if x > 0 else 0)
+
         if val_df is not None and not val_df.empty:
             X_val = val_df[self.feature_cols]
-            y_val = val_df["ret_t1_cc"]
+            y_val = val_df["ret_t1_cc"] if self.target_type == "return" else val_df["ret_t1_cc"].apply(lambda x: 1 if x > 0 else 0)
             X_fit = pd.concat([X_train, X_val], axis=0)
             y_fit = pd.concat([y_train, y_val], axis=0)
         else:
@@ -76,7 +78,17 @@ class XGBPredictor:
             reg_lambda=self.reg_lambda,
             n_jobs=self.n_jobs,
             tree_method=self.tree_method
+        ) if self.target_type == "return" else XGBClassifier(
+            n_estimators=self.n_estimators,
+            max_depth=self.max_depth,
+            learning_rate=self.learning_rate,
+            subsample=self.subsample,
+            colsample_bytree=self.colsample_bytree,
+            reg_lambda=self.reg_lambda,
+            n_jobs=self.n_jobs,
+            tree_method=self.tree_method
         )
+
         
         print("Training XGBoost model...")
         self.model.fit(X_fit, y_fit)
@@ -101,7 +113,60 @@ class XGBPredictor:
         Evaluate model
         """
         y_pred_return = self.predict(test_df)
-        
+
+        if self.target_type == "direction":
+            if "direction" in test_df.columns:
+                y_true_class = test_df["direction"].values.astype(int)
+            else:
+                y_true_class = (test_df["ret_t1_cc"].values > 0).astype(int)
+
+            # If model provides probabilities, use them; otherwise infer from predictions
+            if hasattr(self.model, "predict_proba"):
+                y_pred_prob = self.model.predict_proba(test_df[self.feature_cols])[:, 1]
+                y_pred_class = (y_pred_prob > 0.5).astype(int)
+            else:
+                # model.predict may already have returned probs or classes
+                y_pred_raw = y_pred_return
+                if np.issubdtype(y_pred_raw.dtype, np.floating) and y_pred_raw.max() <= 1.0:
+                    y_pred_prob = y_pred_raw
+                    y_pred_class = (y_pred_prob > 0.5).astype(int)
+                else:
+                    y_pred_prob = None
+                    y_pred_class = y_pred_raw.astype(int)
+
+            # Keep y_pred_return as numeric class labels so downstream price code runs
+            y_pred_return = y_pred_class.astype(float)
+
+            # Classification metrics
+
+            accuracy = accuracy_score(y_true_class, y_pred_class)
+            precision = precision_score(y_true_class, y_pred_class, zero_division=0)
+            recall = recall_score(y_true_class, y_pred_class, zero_division=0)
+            f1 = f1_score(y_true_class, y_pred_class, zero_division=0)
+            cm = confusion_matrix(y_true_class, y_pred_class)
+            roc_auc = None
+            if y_pred_prob is not None and len(np.unique(y_true_class)) == 2:
+                try:
+                    roc_auc = roc_auc_score(y_true_class, y_pred_prob)
+                except Exception:
+                    roc_auc = None
+
+            print(f"Classification metrics - Acc: {accuracy:.4f} | Prec: {precision:.4f} | Rec: {recall:.4f} | F1: {f1:.4f}")
+            if roc_auc is not None:
+                print(f"ROC AUC: {roc_auc:.4f}")
+            print("Confusion matrix:")
+            print(cm)
+
+            tickers = test_df["ticker"].values
+            dates = test_df["date"].values
+            results = pd.DataFrame({
+                'ticker': tickers,
+                'date': dates,
+                'y_true': y_true_class,
+                'y_pred': y_pred_class
+            })
+            return results
+
         # Get true values
         y_true_return = test_df["ret_t1_cc"].values
 

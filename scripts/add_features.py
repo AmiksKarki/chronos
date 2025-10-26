@@ -11,6 +11,10 @@ def prepare_data(df):
     # Calculate technical indicators for each ticker group
     df = df.groupby("ticker", group_keys=False).apply(lambda g: (
         g.assign(
+            high_low=g['high']-g['low'],
+            open_close=g['open']-g['close'],
+            open_vs_prev_close_pct=g['open']/(g["close"].shift(1) + 1e-9) - 1,
+
             # Core Returns
             ret_cc=g["close"].pct_change(),
             ret_t1_cc=g["close"].pct_change().shift(-1),
