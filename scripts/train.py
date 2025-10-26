@@ -95,7 +95,7 @@ def main():
     # Model selection
     parser.add_argument("--model", choices=["lstm", "xgb", "ridge"], required=True,
                        help="Model type to train")
-    parser.add_argument("target_type", choices=["return", "price"], default="return",
+    parser.add_argument("--target_type", choices=["return", "price"], default="return",
                        help=" Target type (default: return)")
     
     # Common parameters

@@ -90,16 +90,14 @@ def read_price_one(price_root: Path, ticker: str) -> pd.DataFrame:
     d = d.rename(columns=colmap)
     if "date" not in d.columns: 
         print(f"[warn] no Date in {found}"); return pd.DataFrame()
-    close = "adj_close" if "adj_close" in d.columns else ("close" if "close" in d.columns else None)
-    if close is None: 
-        print(f"[warn] no Close in {found}"); return pd.DataFrame()
+
     sub = pd.DataFrame()
     sub["date"] = pd.to_datetime(d["date"]).dt.date
     sub["ticker"]= ticker
     sub["open"]  = d.get("open")
     sub["high"]  = d.get("high")
     sub["low"]   = d.get("low")
-    sub["close"] = d[close]
+    sub["close"] = d["close"]
     sub["volume"]= d.get("volume")
     sub = (sub.dropna(subset=["date","close"]).sort_values(["ticker","date"])
              .drop_duplicates(subset=["ticker","date"], keep="last"))
