@@ -3,7 +3,7 @@ import pandas as pd
 from pathlib import Path
 from scipy.stats import spearmanr, pearsonr
 from sklearn.metrics import mean_squared_error, mean_absolute_error, mean_absolute_percentage_error
-from xgboost import XGBRegressor, XGBClassifier
+import xgboost as xgb
 import joblib
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, confusion_matrix
 
@@ -47,11 +47,10 @@ class XGBPredictor:
         return float(rho)
     
     
-    def fit(self, train_df, val_df=None, use_sentiment=True):
+    def fit(self, train_df, val_df=None, use_sentiment=True, chunksize=100000):
         """
-        Train the XGBoost model.
+        Train the XGBoost model in chunks for memory efficiency using native xgboost.train.
         """
-
         # Prepare features and targets
         X_train = train_df[self.feature_cols]
         y_train = train_df["ret_t1_cc"] if self.target_type == "return" else train_df["ret_t1_cc"].apply(lambda x: 1 if x > 0 else 0)
@@ -64,48 +63,41 @@ class XGBPredictor:
         else:
             X_fit = X_train
             y_fit = y_train
-        
+
         print(f"Training with {len(X_fit)} samples and {len(self.feature_cols)} features")
         print(f"Features: {self.feature_cols}")
-        
-        # Initialize and train model
-        self.model = XGBRegressor(
-            n_estimators=self.n_estimators,
-            max_depth=self.max_depth,
-            learning_rate=self.learning_rate,
-            subsample=self.subsample,
-            colsample_bytree=self.colsample_bytree,
-            reg_lambda=self.reg_lambda,
-            n_jobs=self.n_jobs,
-            tree_method=self.tree_method
-        ) if self.target_type == "return" else XGBClassifier(
-            n_estimators=self.n_estimators,
-            max_depth=self.max_depth,
-            learning_rate=self.learning_rate,
-            subsample=self.subsample,
-            colsample_bytree=self.colsample_bytree,
-            reg_lambda=self.reg_lambda,
-            n_jobs=self.n_jobs,
-            tree_method=self.tree_method
-        )
 
-        
-        print("Training XGBoost model...")
-        self.model.fit(X_fit, y_fit)
+        params = {
+            'max_depth': self.max_depth,
+            'eta': self.learning_rate,
+            'subsample': self.subsample,
+            'colsample_bytree': self.colsample_bytree,
+            'lambda': self.reg_lambda,
+            'n_jobs': self.n_jobs,
+            'tree_method': self.tree_method,
+            'objective': 'reg:squarederror' if self.target_type == 'return' else 'binary:logistic',
+        }
+
+        print("Training XGBoost model in chunks (native API)...")
+        n_samples = len(X_fit)
+        booster = None
+        for start in range(0, n_samples, chunksize):
+            end = min(start + chunksize, n_samples)
+            print(f"  Fitting chunk {start} to {end}...")
+            X_chunk = X_fit.iloc[start:end]
+            y_chunk = y_fit.iloc[start:end]
+            dtrain = xgb.DMatrix(X_chunk, label=y_chunk)
+            booster = xgb.train(params, dtrain, num_boost_round=self.n_estimators, xgb_model=booster)
+        self.model = booster
         self.is_fitted = True
-        
         print("Training completed!")
     
     def predict(self, test_df):
-        """
-        Make predictions
-        """
         if not self.is_fitted:
             raise ValueError("Model must be fitted before making predictions")
-        
         X_test = test_df[self.feature_cols]
-        
-        predictions = self.model.predict(X_test)
+        dtest = xgb.DMatrix(X_test)
+        predictions = self.model.predict(dtest)
         return predictions
     
     def evaluate(self, test_df,use_sentiment=True):
@@ -189,7 +181,7 @@ class XGBPredictor:
         # Model type description
         model_type = "Sentiment Included" if use_sentiment else "Sentiment Excluded"
         
-        print(f"Model: {model_type} RIDGE")
+        print(f"Model: {model_type} XGB")
         print(f"Feature list: {self.feature_cols}")
         print(f"Test samples: {len(test_df)} | Unique prediction days: {test_df['date'].nunique()}")
         print(f"Target: Next day closing price (actual $)")
