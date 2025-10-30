@@ -206,6 +206,63 @@ class ChronosPredictor:
         
         return np.array(predictions)
     
+    def predict_returns(self, test_df):
+        """
+        Predict returns (matching Ridge/XGB interface).
+        
+        Args:
+            test_df (pd.DataFrame): Test data with columns ['ticker', 'date', 'close', ...]
+        
+        Returns:
+            np.ndarray: Predicted returns (next day close/current close - 1)
+        """
+        if not self.is_fitted:
+            raise ValueError("Model must be loaded before making predictions. Call .load() first.")
+        
+        if 'ticker' not in test_df.columns or 'close' not in test_df.columns:
+            raise ValueError("test_df must contain 'ticker' and 'close' columns")
+        
+        # Sort by ticker and date
+        test_df = test_df.sort_values(['ticker', 'date']).reset_index(drop=True)
+        
+        predicted_returns = []
+        
+        # Generate forecasts per ticker
+        for ticker, group in test_df.groupby('ticker'):
+            historical_prices = group['close'].values
+            
+            # For each point, predict the next value using available history
+            for i in range(len(historical_prices)):
+                # Use all available history up to context_length
+                context_end = i
+                context_start = max(0, context_end - self.context_length)
+                context = historical_prices[context_start:context_end]
+                current_price = historical_prices[i]
+                
+                if len(context) < 2:  # Need at least 2 points for a meaningful forecast
+                    # For first point(s), predict no change (0% return)
+                    predicted_returns.append(0.0)
+                    continue
+                
+                # Convert to tensor
+                context_tensor = torch.tensor(context, dtype=torch.float32)
+                
+                # Generate forecast
+                with torch.no_grad():
+                    forecast = self.pipeline.predict(
+                        inputs=context_tensor,
+                        prediction_length=1,
+                        num_samples=self.num_samples,
+                    )
+                
+                # Extract median forecast price and convert to return
+                forecast_samples = forecast[0].cpu().numpy()
+                predicted_price = np.median(forecast_samples[:, 0])
+                predicted_return = (predicted_price / current_price) - 1.0
+                predicted_returns.append(predicted_return)
+        
+        return np.array(predicted_returns)
+    
     def evaluate(self, test_df, use_sentiment=True):
         """
         Evaluate model performance on test data.
@@ -259,19 +316,25 @@ class ChronosPredictor:
                 
                 # Median forecast
                 forecast_samples = forecast[0].cpu().numpy()
-                y_pred = np.median(forecast_samples[:, 0])
+                y_pred_price = np.median(forecast_samples[:, 0])
                 
-                # Directional accuracy
-                true_direction = np.sign(y_true - current_price)
-                pred_direction = np.sign(y_pred - current_price)
+                # Calculate returns (matching Ridge format)
+                true_return = (y_true / current_price) - 1.0
+                pred_return = (y_pred_price / current_price) - 1.0
+                
+                # Directional accuracy (based on returns)
+                true_direction = np.sign(true_return)
+                pred_direction = np.sign(pred_return)
                 directional_correct = (true_direction == pred_direction)
                 
                 predictions_list.append({
                     'ticker': ticker,
                     'date': dates[i + 1],
                     'y_true': y_true,
-                    'y_pred': y_pred,
+                    'y_pred': y_pred_price,
                     'current_price': current_price,
+                    'true_return': true_return,
+                    'pred_return': pred_return,
                     'true_direction': true_direction,
                     'pred_direction': pred_direction,
                     'directional_correct': directional_correct,
